@@ -4,6 +4,7 @@ import {
   createInitialScrollChromeState,
   type ScrollChromeState,
 } from '../utils/scrollChrome';
+import { useMediaQuery } from './useMediaQuery';
 
 interface UseScrollChromeOptions {
   /** Force chrome visible whenever modals, drawers, or menus are open. */
@@ -16,6 +17,7 @@ export function useScrollChrome({
   forceVisible = false,
   resetKey,
 }: UseScrollChromeOptions = {}) {
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const [chromeVisible, setChromeVisible] = useState(true);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -31,20 +33,25 @@ export function useScrollChrome({
     const next = createInitialScrollChromeState(currentY);
     stateRef.current = next;
     setChromeVisible(true);
-    setShowBackToTop(next.showBackToTop);
-  }, []);
+    setShowBackToTop(isMobile && next.showBackToTop);
+  }, [isMobile]);
 
   useEffect(() => {
     revealChrome();
   }, [resetKey, revealChrome]);
 
   useEffect(() => {
-    if (forceVisible) {
-      revealChrome();
+    if (forceVisible || !isMobile) {
+      setChromeVisible(true);
+      if (!isMobile) {
+        setShowBackToTop(false);
+      }
     }
-  }, [forceVisible, revealChrome]);
+  }, [forceVisible, isMobile]);
 
   useEffect(() => {
+    if (!isMobile) return;
+
     const syncFromScroll = () => {
       rafRef.current = null;
       if (forceVisibleRef.current) return;
@@ -82,11 +89,11 @@ export function useScrollChrome({
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, []);
+  }, [isMobile]);
 
   return {
-    chromeVisible: forceVisible || chromeVisible,
-    showBackToTop: !forceVisible && showBackToTop,
+    chromeVisible: !isMobile || forceVisible || chromeVisible,
+    showBackToTop: isMobile && !forceVisible && showBackToTop,
     revealChrome,
   };
 }

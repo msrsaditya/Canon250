@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Star, Trash2 } from 'lucide-react';
+import { Check, RotateCw, Star, Trash2 } from 'lucide-react';
 import type { MediaItem, TrackerState } from '../types/media';
 import { PosterThumb } from './PosterThumb';
 import {
@@ -13,6 +13,7 @@ interface WatchlistViewProps {
   allItems: MediaItem[];
   trackerState: TrackerState;
   onToggleWatched: (item: MediaItem) => void;
+  onLogRewatch: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   onOpenDetail: (item: MediaItem, tab?: 'overview' | 'log') => void;
   onBrowseCatalog: () => void;
@@ -22,6 +23,7 @@ export function WatchlistView({
   allItems,
   trackerState,
   onToggleWatched,
+  onLogRewatch,
   onToggleWatchlist,
   onOpenDetail,
   onBrowseCatalog,
@@ -163,6 +165,14 @@ export function WatchlistView({
                           <span className="font-mono tabular-nums">{runtimeText}</span>
                         </>
                       )}
+                      {entry.watched && (
+                        <>
+                          <span aria-hidden="true" className="text-[#454957]"> · </span>
+                          <span className="font-mono text-[#86EFAC] tabular-nums">
+                            Rewatch queue
+                          </span>
+                        </>
+                      )}
                       {item.type === 'tv' && entry.episodesWatched > 0 && (
                         <>
                           <span aria-hidden="true" className="text-[#454957]"> · </span>
@@ -182,15 +192,27 @@ export function WatchlistView({
                 </button>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onToggleWatched(item)}
-                    aria-label={`Mark ${item.title} as watched`}
-                    className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white active:scale-[0.98] rounded-md transition-all duration-150 whitespace-nowrap cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Mark Watched</span>
-                  </button>
+                  {entry.watched ? (
+                    <button
+                      type="button"
+                      onClick={() => onLogRewatch(item)}
+                      aria-label={`Log rewatch for ${item.title}`}
+                      className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium bg-[#172E20] text-[#86EFAC] border border-[#274F37] hover:bg-[#1E3B29] active:scale-[0.98] rounded-md transition-all duration-150 whitespace-nowrap cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Log Rewatch</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onToggleWatched(item)}
+                      aria-label={`Mark ${item.title} as watched`}
+                      className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 text-xs font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white active:scale-[0.98] rounded-md transition-all duration-150 whitespace-nowrap cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Mark Watched</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

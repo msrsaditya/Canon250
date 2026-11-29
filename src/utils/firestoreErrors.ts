@@ -59,11 +59,15 @@ export function handleFirestoreError(
 export function getFriendlyErrorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error ?? '');
   let innerMessage = raw;
+  let emailVerified: boolean | undefined = auth.currentUser?.emailVerified;
 
   try {
     const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
     if (typeof parsed.error === 'string') {
       innerMessage = parsed.error;
+    }
+    if (typeof parsed.authInfo?.emailVerified === 'boolean') {
+      emailVerified = parsed.authInfo.emailVerified;
     }
   } catch {
     // Not a JSON-serialized FirestoreErrorInfo
@@ -74,6 +78,9 @@ export function getFriendlyErrorMessage(error: unknown): string {
     return 'Cloud storage quota was temporarily exceeded. Please try again later or export a JSON backup.';
   }
   if (lower.includes('permission-denied') || lower.includes('insufficient permissions')) {
+    if (auth.currentUser && emailVerified === false) {
+      return 'Your account email must be verified before saving changes to cloud sync.';
+    }
     return 'Your session does not have permission to access this cloud record. Please sign in again.';
   }
   if (lower.includes('offline') || lower.includes('network')) {

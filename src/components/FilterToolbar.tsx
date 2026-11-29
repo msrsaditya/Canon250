@@ -44,7 +44,7 @@ export function FilterToolbar({
     filters.status !== 'all' ||
     secondaryFilterCount > 0;
 
-  const isExpanded = drawerOpen || secondaryFilterCount > 0;
+  const isExpanded = drawerOpen;
 
   return (
     <section

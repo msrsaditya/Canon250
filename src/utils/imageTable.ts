@@ -22,6 +22,20 @@ export function getMediaImages(imdbId: string): MediaImageUrls {
   return getImageUrlMap().get(imdbId) ?? EMPTY_IMAGES;
 }
 
+const IMDB_CDN_SUFFIX_REGEX = /\._V1_\.(jpe?g|png|webp)$/i;
+
+/**
+ * Rewrites full-resolution IMDb/Amazon CDN image URLs (`._V1_.jpg`) into
+ * width-constrained variants (`._V1_UX{width}_.jpg`) to avoid downloading
+ * multi-megabyte originals for small thumbnails. Non-matching URLs pass through unchanged.
+ */
+export function getResizedImdbImageUrl(url: string, maxWidth: number): string {
+  if (!url) return '';
+  const safeWidth = Math.max(60, Math.min(2000, Math.round(maxWidth)));
+  if (!IMDB_CDN_SUFFIX_REGEX.test(url)) return url;
+  return url.replace(IMDB_CDN_SUFFIX_REGEX, `._V1_UX${safeWidth}_.$1`);
+}
+
 /**
  * Parses an images.csv file (headers: imdb_id,poster_url,backdrop_url) into a lookup table.
  */

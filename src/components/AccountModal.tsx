@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { Cloud, LogOut, UploadCloud, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AccountModalProps {
   onClose: () => void;
@@ -38,20 +39,9 @@ export function AccountModal({
     signInWithGoogle,
     signOutUser,
   } = useAuth();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onClose]);
+  useDialogA11y(dialogRef, onClose);
 
   const handleGoogleSignIn = async () => {
     const ok = await signInWithGoogle();
@@ -78,7 +68,11 @@ export function AccountModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full sm:max-w-md max-h-[90dvh] flex flex-col bg-[#111318] border-t sm:border border-[#22252F] rounded-t-2xl sm:rounded-lg shadow-2xl overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 w-full sm:max-w-md max-h-[90dvh] flex flex-col bg-[#111318] border-t sm:border border-[#22252F] rounded-t-2xl sm:rounded-lg shadow-2xl overflow-hidden focus:outline-none"
+      >
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#1E212B] shrink-0">
           <div className="flex items-center gap-2.5">
             <Cloud className="w-4 h-4 text-[#F5C518]" aria-hidden="true" />

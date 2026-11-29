@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { TOP_250_MOVIES } from './data/movies250';
 import { TOP_250_SHOWS } from './data/shows250';
@@ -28,6 +28,8 @@ import {
   filterAndSortItems,
   getEntry,
   getNextUnwatchedSpotlight,
+  logRewatch,
+  mergeTrackerStates,
   parseImportedTrackerState,
   serializeTrackerState,
   setPersonalRating,
@@ -41,6 +43,7 @@ import {
   clearAllCloudEntries,
   ensureUserProfile,
   hasTrackedActivity,
+  replaceCloudEntries,
   saveEntryToFirestore,
   subscribeUserEntries,
   syncEntriesBatchToFirestore,
@@ -67,6 +70,26 @@ const DEFAULT_FILTERS: FilterOptions = {
 };
 
 const PAGE_SIZE = 50;
+const UI_PREFS_KEY = 'canon250.prefs.v1';
+
+interface UiPreferences {
+  viewMode: ViewMode;
+  spotlightCollapsed: boolean;
+}
+
+function loadUiPreferences(): UiPreferences {
+  try {
+    const raw = window.localStorage.getItem(UI_PREFS_KEY);
+    if (!raw) return { viewMode: 'table', spotlightCollapsed: false };
+    const parsed = JSON.parse(raw) as Partial<UiPreferences>;
+    return {
+      viewMode: parsed.viewMode === 'grid' ? 'grid' : 'table',
+      spotlightCollapsed: Boolean(parsed.spotlightCollapsed),
+    };
+  } catch {
+    return { viewMode: 'table', spotlightCollapsed: false };
+  }
+}
 
 function loadInitialTrackerState(): TrackerState {
   try {
@@ -95,10 +118,14 @@ export default function App() {
   const cloudEntryIdsRef = useRef<Set<string>>(new Set());
   const cloudStateRef = useRef<TrackerState>(cloudState);
   cloudStateRef.current = cloudState;
+  const catalogToolbarRef = useRef<HTMLDivElement | null>(null);
 
+  const [initialPrefs] = useState<UiPreferences>(() => loadUiPreferences());
   const [filters, setFilters] = useState<FilterOptions>(DEFAULT_FILTERS);
-  const [viewMode, setViewMode] = useState<ViewMode>('table');
-  const [spotlightCollapsed, setSpotlightCollapsed] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialPrefs.viewMode);
+  const [spotlightCollapsed, setSpotlightCollapsed] = useState<boolean>(
+    initialPrefs.spotlightCollapsed,
+  );
   const [page, setPage] = useState<number>(1);
   const [showAll, setShowAll] = useState<boolean>(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -109,6 +136,8 @@ export default function App() {
 
   const isAuthenticated = Boolean(authReady && user);
   const trackerState = isAuthenticated ? cloudState : localState;
+  const trackerStateRef = useRef<TrackerState>(trackerState);
+  trackerStateRef.current = trackerState;
   const hasOverlayOpen = Boolean(selectedItemId || pickNextOpen || accountModalOpen);
 
   const { chromeVisible, showBackToTop, revealChrome } = useScrollChrome({
@@ -116,15 +145,18 @@ export default function App() {
     resetKey: activeTab,
   });
 
-  const scrollToTopSmooth = () => {
+  const scrollToTopSmooth = useCallback(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     revealChrome();
-  };
+  }, [revealChrome]);
 
-  const openDetail = (item: MediaItem, tab: DetailDrawerTab = 'overview') => {
-    setDetailInitialTab(tab);
-    setSelectedItemId(item.id);
-  };
+  const openDetail = useCallback(
+    (item: MediaItem, tab: DetailDrawerTab = 'overview') => {
+      setDetailInitialTab(tab);
+      setSelectedItemId(item.id);
+    },
+    [],
+  );
 
   useEffect(() => {
     try {
@@ -133,6 +165,17 @@ export default function App() {
       // Ignore storage quota exceptions gracefully
     }
   }, [localState]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        UI_PREFS_KEY,
+        JSON.stringify({ viewMode, spotlightCollapsed }),
+      );
+    } catch {
+      // Ignore storage quota exceptions gracefully
+    }
+  }, [viewMode, spotlightCollapsed]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -183,9 +226,9 @@ export default function App() {
     };
   }, [authReady, user]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
-  };
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -249,146 +292,217 @@ export default function App() {
     [selectedItemId],
   );
 
-  const persistSingleEntry = (mediaId: string, nextEntry: UserEntry) => {
-    if (!user) return;
-    const existsInCloud = cloudEntryIdsRef.current.has(mediaId);
-    void saveEntryToFirestore(user.uid, mediaId, nextEntry, existsInCloud)
-      .then(() => {
-        cloudEntryIdsRef.current.add(mediaId);
-        setCloudError(null);
-      })
-      .catch((err) => {
-        setCloudError(getFriendlyErrorMessage(err));
-        showToast('Could not save change to cloud.');
-      });
-  };
+  const persistSingleEntry = useCallback(
+    (mediaId: string, nextEntry: UserEntry, previousEntry: UserEntry | undefined) => {
+      if (!user) return;
+      void saveEntryToFirestore(
+        user.uid,
+        mediaId,
+        nextEntry,
+        cloudEntryIdsRef.current,
+      )
+        .then(() => {
+          setCloudError(null);
+        })
+        .catch((err) => {
+          // Roll back only the failed mediaId so concurrent changes to other titles remain intact.
+          setCloudState((current) => {
+            const nextEntries = { ...current.entries };
+            if (previousEntry) {
+              nextEntries[mediaId] = previousEntry;
+            } else {
+              delete nextEntries[mediaId];
+            }
+            const rolledBack = { ...current, entries: nextEntries };
+            cloudStateRef.current = rolledBack;
+            return rolledBack;
+          });
+          setCloudError(getFriendlyErrorMessage(err));
+          showToast('Could not save change to cloud.');
+        });
+    },
+    [showToast, user],
+  );
 
-  const applyEntryMutation = (
-    mediaId: string,
-    mutate: (prev: TrackerState) => TrackerState,
-  ) => {
-    if (isAuthenticated && user) {
-      const next = mutate(cloudStateRef.current);
-      cloudStateRef.current = next;
-      setCloudState(next);
-      const updatedEntry = next.entries[mediaId] ?? null;
-      if (updatedEntry) {
-        persistSingleEntry(mediaId, updatedEntry);
+  const applyEntryMutation = useCallback(
+    (mediaId: string, mutate: (prev: TrackerState) => TrackerState) => {
+      if (isAuthenticated && user) {
+        const previousEntry = cloudStateRef.current.entries[mediaId];
+        const next = mutate(cloudStateRef.current);
+        cloudStateRef.current = next;
+        setCloudState(next);
+        const updatedEntry = next.entries[mediaId] ?? null;
+        if (updatedEntry) {
+          persistSingleEntry(mediaId, updatedEntry, previousEntry);
+        }
+      } else {
+        setLocalState((prev) => mutate(prev));
       }
-    } else {
-      setLocalState((prev) => mutate(prev));
-    }
-  };
+    },
+    [isAuthenticated, persistSingleEntry, user],
+  );
 
-  const handleSelectTab = (tab: ActiveTab) => {
+  const handleSelectTab = useCallback((tab: ActiveTab) => {
     setActiveTab(tab);
     setFilters(DEFAULT_FILTERS);
     setPage(1);
     setShowAll(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  }, []);
 
-  const handleChangeFilters = (patch: Partial<FilterOptions>) => {
+  const handleChangeFilters = useCallback((patch: Partial<FilterOptions>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
     setPage(1);
-  };
+  }, []);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setFilters(DEFAULT_FILTERS);
     setPage(1);
-  };
+  }, []);
 
-  const handleToggleWatched = (item: MediaItem) => {
-    const wasWatched = Boolean(trackerState.entries[item.id]?.watched);
-    applyEntryMutation(item.id, (prev) => toggleWatched(prev, item));
-    showToast(
-      wasWatched
-        ? `Removed "${item.title}" from watched`
-        : `Marked "${item.title}" as watched`,
-    );
-  };
+  const handleToggleWatched = useCallback(
+    (item: MediaItem) => {
+      const wasWatched = Boolean(trackerStateRef.current.entries[item.id]?.watched);
+      applyEntryMutation(item.id, (prev) => toggleWatched(prev, item));
+      showToast(
+        wasWatched
+          ? `Removed "${item.title}" from watched`
+          : `Marked "${item.title}" as watched`,
+      );
+    },
+    [applyEntryMutation, showToast],
+  );
 
-  const handleToggleWatchlist = (item: MediaItem) => {
-    const wasQueued = Boolean(trackerState.entries[item.id]?.watchlist);
-    applyEntryMutation(item.id, (prev) => toggleWatchlist(prev, item));
-    showToast(
-      wasQueued
-        ? `Removed "${item.title}" from watchlist`
-        : `Added "${item.title}" to watchlist`,
-    );
-  };
+  const handleLogRewatch = useCallback(
+    (item: MediaItem) => {
+      applyEntryMutation(item.id, (prev) => logRewatch(prev, item));
+      showToast(`Logged rewatch for "${item.title}"`);
+    },
+    [applyEntryMutation, showToast],
+  );
 
-  const handleSetRating = (id: string, rating: number | null) => {
-    applyEntryMutation(id, (prev) => setPersonalRating(prev, id, rating));
-  };
+  const handleToggleWatchlist = useCallback(
+    (item: MediaItem) => {
+      const wasQueued = Boolean(trackerStateRef.current.entries[item.id]?.watchlist);
+      applyEntryMutation(item.id, (prev) => toggleWatchlist(prev, item));
+      showToast(
+        wasQueued
+          ? `Removed "${item.title}" from watchlist`
+          : `Added "${item.title}" to watchlist`,
+      );
+    },
+    [applyEntryMutation, showToast],
+  );
 
-  const handleUpdateDetails = (
-    item: MediaItem,
-    patch: Partial<
-      Pick<UserEntry, 'notes' | 'watchedDate' | 'rewatchCount' | 'episodesWatched'>
-    >,
-  ) => {
-    applyEntryMutation(item.id, (prev) => updateEntryDetails(prev, item, patch));
-  };
+  const handleSetRating = useCallback(
+    (id: string, rating: number | null) => {
+      applyEntryMutation(id, (prev) => setPersonalRating(prev, id, rating));
+    },
+    [applyEntryMutation],
+  );
 
-  const handleImportState = (next: TrackerState) => {
+  const handleUpdateDetails = useCallback(
+    (
+      item: MediaItem,
+      patch: Partial<
+        Pick<UserEntry, 'notes' | 'watchedDate' | 'rewatchCount' | 'episodesWatched'>
+      >,
+    ) => {
+      applyEntryMutation(item.id, (prev) => updateEntryDetails(prev, item, patch));
+    },
+    [applyEntryMutation],
+  );
+
+  const handleImportState = useCallback(
+    (next: TrackerState) => {
+      if (isAuthenticated && user) {
+        const previousCloudState = cloudStateRef.current;
+        cloudStateRef.current = next;
+        setCloudState(next);
+        void replaceCloudEntries(
+          user.uid,
+          next.entries,
+          cloudEntryIdsRef.current,
+        )
+          .then((count) => {
+            setCloudError(null);
+            showToast(
+              `Synced ${count} ${count === 1 ? 'title' : 'titles'} from backup to cloud`,
+            );
+          })
+          .catch((err) => {
+            cloudStateRef.current = previousCloudState;
+            setCloudState(previousCloudState);
+            setCloudError(getFriendlyErrorMessage(err));
+            showToast('Failed to sync imported backup.');
+          });
+      } else {
+        setLocalState(next);
+        showToast('Imported local archive');
+      }
+    },
+    [isAuthenticated, showToast, user],
+  );
+
+  const handleClearAll = useCallback(() => {
     if (isAuthenticated && user) {
-      setCloudState(next);
-      void syncEntriesBatchToFirestore(
-        user.uid,
-        next.entries,
-        cloudEntryIdsRef.current,
-      )
-        .then(() => {
-          setCloudError(null);
-          showToast('Synced imported backup to cloud');
-        })
-        .catch((err) => {
-          setCloudError(getFriendlyErrorMessage(err));
-          showToast('Failed to sync imported backup.');
-        });
-    } else {
-      setLocalState(next);
-    }
-  };
-
-  const handleClearAll = () => {
-    if (isAuthenticated && user) {
-      setCloudState(createEmptyTrackerState());
+      const previousCloudState = cloudStateRef.current;
+      const empty = createEmptyTrackerState();
+      cloudStateRef.current = empty;
+      setCloudState(empty);
       void clearAllCloudEntries(user.uid, cloudEntryIdsRef.current)
         .then(() => {
-          cloudEntryIdsRef.current = new Set();
           setCloudError(null);
+          showToast('Cleared all cloud progress');
         })
         .catch((err) => {
+          cloudStateRef.current = previousCloudState;
+          setCloudState(previousCloudState);
           setCloudError(getFriendlyErrorMessage(err));
+          showToast('Could not clear cloud progress.');
         });
     } else {
       setLocalState(createEmptyTrackerState());
+      showToast('Cleared local progress');
     }
-  };
+  }, [isAuthenticated, showToast, user]);
 
-  const handleSyncLocalToCloud = async () => {
+  const handleSyncLocalToCloud = useCallback(async () => {
     if (!user) return;
     setImportingLocal(true);
     try {
-      const mergedEntries: Record<string, UserEntry> = {
-        ...localState.entries,
-        ...cloudState.entries,
-      };
-      const count = await syncEntriesBatchToFirestore(
+      const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(
+        localState,
+        cloudStateRef.current,
+      );
+
+      if (mergedCount === 0) {
+        setLocalState(createEmptyTrackerState());
+        setCloudError(null);
+        showToast('Cloud archive is already up to date.');
+        return;
+      }
+
+      await syncEntriesBatchToFirestore(
         user.uid,
-        mergedEntries,
+        entriesToUpload,
         cloudEntryIdsRef.current,
       );
+      const nextCloudState: TrackerState = { version: 1, entries: mergedEntries };
+      cloudStateRef.current = nextCloudState;
+      setCloudState(nextCloudState);
+      setLocalState(createEmptyTrackerState());
       setCloudError(null);
-      showToast(`Merged ${count} tracked titles into your cloud account`);
+      showToast(
+        `Merged ${mergedCount} local ${mergedCount === 1 ? 'title' : 'titles'} into your cloud account`,
+      );
     } catch (err) {
       setCloudError(getFriendlyErrorMessage(err));
+      showToast('Could not merge local progress.');
     } finally {
       setImportingLocal(false);
     }
-  };
+  }, [localState, showToast, user]);
 
   return (
     <div className="min-h-[100dvh] bg-[#0D0E11] text-[#F3F2EE] flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
@@ -432,7 +546,7 @@ export default function App() {
               />
             )}
 
-            <div className="space-y-4 sm:space-y-5 pt-1">
+            <div ref={catalogToolbarRef} className="space-y-4 sm:space-y-5 pt-1 scroll-mt-16">
               <FilterToolbar
                 filters={filters}
                 genres={currentGenres}
@@ -486,7 +600,10 @@ export default function App() {
                         onClick={() => {
                           setShowAll(false);
                           setPage(p);
-                          window.scrollTo({ top: 200, behavior: 'smooth' });
+                          catalogToolbarRef.current?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                          });
                         }}
                         className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 font-mono text-xs rounded-md border transition-colors tabular-nums cursor-pointer ${
                           isCurrent
@@ -517,6 +634,7 @@ export default function App() {
             allItems={ALL_MEDIA}
             trackerState={trackerState}
             onToggleWatched={handleToggleWatched}
+            onLogRewatch={handleLogRewatch}
             onToggleWatchlist={handleToggleWatchlist}
             onOpenDetail={openDetail}
             onBrowseCatalog={() => handleSelectTab('movies')}

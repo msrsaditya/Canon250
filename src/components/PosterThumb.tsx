@@ -2,13 +2,20 @@ import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { MediaItem } from '../types/media';
 import { formatRank, formatYearSpan } from '../utils/trackerLogic';
-import { getMediaImages } from '../utils/imageTable';
+import { getMediaImages, getResizedImdbImageUrl } from '../utils/imageTable';
 
 interface PosterThumbProps {
   item: MediaItem;
   size?: 'sm' | 'md' | 'lg' | 'spotlight';
   watched?: boolean;
 }
+
+const POSTER_WIDTH_BY_SIZE: Record<NonNullable<PosterThumbProps['size']>, number> = {
+  sm: 160,
+  md: 420,
+  lg: 260,
+  spotlight: 260,
+};
 
 // Curated fallback palettes used only if an external poster URL fails to load
 const GENRE_PALETTES: Record<string, { bg: string; accent: string; line: string }> = {
@@ -34,17 +41,36 @@ function getMonogram(title: string): string {
 }
 
 export function PosterThumb({ item, size = 'sm', watched = false }: PosterThumbProps) {
-  const { posterUrl } = getMediaImages(item.imdbId);
-  const [imgError, setImgError] = useState(false);
+  const { posterUrl: rawPosterUrl } = getMediaImages(item.imdbId);
+  const resizedPosterUrl = getResizedImdbImageUrl(
+    rawPosterUrl,
+    POSTER_WIDTH_BY_SIZE[size],
+  );
+  const [fallbackStage, setFallbackStage] = useState<'resized' | 'raw' | 'none'>('resized');
 
   useEffect(() => {
-    setImgError(false);
-  }, [item.imdbId, posterUrl]);
+    setFallbackStage('resized');
+  }, [item.imdbId, rawPosterUrl, size]);
+
+  const posterUrl =
+    fallbackStage === 'resized'
+      ? resizedPosterUrl
+      : fallbackStage === 'raw'
+        ? rawPosterUrl
+        : '';
+
+  const handleImageError = () => {
+    if (fallbackStage === 'resized' && resizedPosterUrl !== rawPosterUrl) {
+      setFallbackStage('raw');
+    } else {
+      setFallbackStage('none');
+    }
+  };
 
   const primaryGenre = item.genres[0] ?? 'Drama';
   const palette = GENRE_PALETTES[primaryGenre] ?? GENRE_PALETTES.Drama;
   const monogram = getMonogram(item.title);
-  const hasPoster = Boolean(posterUrl) && !imgError;
+  const hasPoster = Boolean(posterUrl) && fallbackStage !== 'none';
 
   if (size === 'sm') {
     if (hasPoster) {
@@ -56,7 +82,7 @@ export function PosterThumb({ item, size = 'sm', watched = false }: PosterThumbP
             referrerPolicy="no-referrer"
             loading="lazy"
             decoding="async"
-            onError={() => setImgError(true)}
+            onError={handleImageError}
             className="w-full h-full object-cover object-top"
           />
         </div>
@@ -98,7 +124,7 @@ export function PosterThumb({ item, size = 'sm', watched = false }: PosterThumbP
             referrerPolicy="no-referrer"
             loading="lazy"
             decoding="async"
-            onError={() => setImgError(true)}
+            onError={handleImageError}
             className="w-full h-full object-cover object-top transition-transform duration-200 ease-out group-hover:scale-[1.025]"
           />
           <div
@@ -183,7 +209,7 @@ export function PosterThumb({ item, size = 'sm', watched = false }: PosterThumbP
           referrerPolicy="no-referrer"
           loading="eager"
           decoding="async"
-          onError={() => setImgError(true)}
+          onError={handleImageError}
           className="w-full h-full object-cover object-top"
         />
       </div>

@@ -11,7 +11,11 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-async function testConnection() {
+let connectionChecked = false;
+
+export async function testConnection(): Promise<void> {
+  if (connectionChecked) return;
+  connectionChecked = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -21,8 +25,5 @@ async function testConnection() {
     ) {
       console.error('Please check your Firebase configuration.');
     }
-    // Expected permission-denied errors on test/connection confirm server reachability.
   }
 }
-
-void testConnection();

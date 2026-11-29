@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Check, Minus, Plus, Star, X } from 'lucide-react';
 import type { MediaItem, UserEntry } from '../types/media';
 import { CINEMA_IMAGES } from '../data/catalog';
-import { getMediaImages } from '../utils/imageTable';
+import { getMediaImages, getResizedImdbImageUrl } from '../utils/imageTable';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { PosterThumb } from './PosterThumb';
 import {
   MAX_EPISODES_WATCHED,
+  MAX_NOTES_LENGTH,
+  MAX_REWATCH_COUNT,
   formatItemRuntime,
   formatRank,
   formatVotes,
@@ -46,11 +49,15 @@ export function DetailDrawer({
 }: DetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<DetailDrawerTab>(initialTab);
   const [notesDraft, setNotesDraft] = useState(entry.notes);
+  const [episodeInput, setEpisodeInput] = useState(String(entry.episodesWatched));
   const [savedNotice, setSavedNotice] = useState(false);
-  const { backdropUrl } = getMediaImages(item.imdbId);
-  const [backdropFailed, setBackdropFailed] = useState(false);
+  const { backdropUrl: rawBackdropUrl } = getMediaImages(item.imdbId);
+  const resizedBackdropUrl = getResizedImdbImageUrl(rawBackdropUrl, 1280);
+  const [backdropStage, setBackdropStage] = useState<'resized' | 'raw' | 'fallback'>('resized');
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const touchStartYRef = useRef<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const savedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -61,33 +68,79 @@ export function DetailDrawer({
   }, [item.id, entry.notes]);
 
   useEffect(() => {
-    setBackdropFailed(false);
-  }, [item.imdbId, backdropUrl]);
+    setEpisodeInput(String(entry.episodesWatched));
+  }, [item.id, entry.episodesWatched]);
 
   useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    setBackdropStage('resized');
+  }, [item.imdbId, rawBackdropUrl]);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
+  useEffect(() => {
     return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
     };
-  }, [onClose]);
+  }, []);
+
+  const normalizedDraft = notesDraft.trim().slice(0, MAX_NOTES_LENGTH);
+  const hasUnsavedNotes = normalizedDraft !== entry.notes;
+
+  const commitNotesIfDirty = useCallback(
+    (showNotice = false) => {
+      const nextNotes = notesDraft.trim().slice(0, MAX_NOTES_LENGTH);
+      if (nextNotes !== entry.notes) {
+        onUpdateDetails(item, { notes: nextNotes });
+      }
+      if (showNotice) {
+        setSavedNotice(true);
+        if (savedTimerRef.current !== null) {
+          window.clearTimeout(savedTimerRef.current);
+        }
+        savedTimerRef.current = window.setTimeout(() => setSavedNotice(false), 1800);
+      }
+    },
+    [entry.notes, item, notesDraft, onUpdateDetails],
+  );
+
+  const handleClose = useCallback(() => {
+    commitNotesIfDirty(false);
+    onClose();
+  }, [commitNotesIfDirty, onClose]);
+
+  useDialogA11y(dialogRef, handleClose);
 
   const fallbackStill =
     item.genres.includes('Sci-Fi') || item.genres.includes('Adventure')
       ? CINEMA_IMAGES.scifiStill
       : CINEMA_IMAGES.dramaStill;
-  const stillSrc = backdropUrl && !backdropFailed ? backdropUrl : fallbackStill;
+  const usingExternalBackdrop = Boolean(rawBackdropUrl) && backdropStage !== 'fallback';
+  const stillSrc = usingExternalBackdrop
+    ? backdropStage === 'resized'
+      ? resizedBackdropUrl
+      : rawBackdropUrl
+    : fallbackStill;
 
   const handleSaveNotes = () => {
-    onUpdateDetails(item, { notes: notesDraft.trim() });
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 1800);
+    commitNotesIfDirty(true);
+  };
+
+  const commitEpisodeInput = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setEpisodeInput(String(entry.episodesWatched));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setEpisodeInput(String(entry.episodesWatched));
+      return;
+    }
+    const clamped = Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(parsed)));
+    setEpisodeInput(String(clamped));
+    if (clamped !== entry.episodesWatched) {
+      onUpdateDetails(item, { episodesWatched: clamped });
+    }
   };
 
   const hasDistinctOriginalTitle =
@@ -130,7 +183,7 @@ export function DetailDrawer({
     if (touchStartYRef.current === null) return;
     touchStartYRef.current = null;
     if (dragOffsetY >= 84) {
-      onClose();
+      handleClose();
     } else {
       setDragOffsetY(0);
     }
@@ -139,9 +192,11 @@ export function DetailDrawer({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/75 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-drawer-title"
@@ -151,7 +206,7 @@ export function DetailDrawer({
             ? { transform: `translateY(${dragOffsetY}px)` }
             : undefined
         }
-        className={`relative w-full sm:max-w-xl h-[94dvh] sm:h-full bg-[#111318] border-t sm:border-t-0 sm:border-l border-[#22252F] rounded-t-2xl sm:rounded-none overflow-hidden flex flex-col ${
+        className={`relative w-full sm:max-w-xl h-[94dvh] sm:h-full bg-[#111318] border-t sm:border-t-0 sm:border-l border-[#22252F] rounded-t-2xl sm:rounded-none overflow-hidden flex flex-col focus:outline-none ${
           dragOffsetY === 0 ? 'transition-transform duration-200 ease-out' : ''
         }`}
       >
@@ -169,7 +224,13 @@ export function DetailDrawer({
             referrerPolicy="no-referrer"
             loading="eager"
             decoding="async"
-            onError={() => setBackdropFailed(true)}
+            onError={() =>
+              setBackdropStage((prev) =>
+                prev === 'resized' && resizedBackdropUrl !== rawBackdropUrl
+                  ? 'raw'
+                  : 'fallback',
+              )
+            }
             className="w-full h-full object-cover object-center opacity-65"
           />
           <div
@@ -185,7 +246,7 @@ export function DetailDrawer({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close details panel"
             className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-md bg-[#0D0E11]/85 border border-[#2B2F3C] text-[#D6D6D2] hover:text-white cursor-pointer"
           >
@@ -469,7 +530,12 @@ export function DetailDrawer({
               {item.type === 'tv' && (
                 <div className="pt-6 border-t border-[#1E212B]">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-medium text-[#8E919E]">Episodes Logged</h3>
+                    <label
+                      htmlFor="episodes-watched-input"
+                      className="text-xs font-medium text-[#8E919E]"
+                    >
+                      Episodes Logged
+                    </label>
                     <span className="font-mono text-xs text-[#F5C518] tabular-nums">
                       {entry.episodesWatched} {entry.episodesWatched === 1 ? 'episode' : 'episodes'}
                     </span>
@@ -490,6 +556,24 @@ export function DetailDrawer({
                       <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>1 Ep</span>
                     </button>
+
+                    <input
+                      id="episodes-watched-input"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={MAX_EPISODES_WATCHED}
+                      aria-label="Episodes watched count"
+                      value={episodeInput}
+                      onChange={(e) => setEpisodeInput(e.target.value)}
+                      onBlur={() => commitEpisodeInput(episodeInput)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          commitEpisodeInput(episodeInput);
+                        }
+                      }}
+                      className="w-24 min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 font-mono text-base sm:text-xs text-center bg-[#161920] text-[#F3F2EE] border border-[#282C38] rounded-md focus:border-[#EAB308] focus:outline-none tabular-nums"
+                    />
 
                     <button
                       type="button"
@@ -571,12 +655,13 @@ export function DetailDrawer({
                     <button
                       type="button"
                       aria-label="Increase viewings count"
+                      disabled={entry.rewatchCount >= MAX_REWATCH_COUNT}
                       onClick={() =>
                         onUpdateDetails(item, {
-                          rewatchCount: entry.rewatchCount + 1,
+                          rewatchCount: Math.min(MAX_REWATCH_COUNT, entry.rewatchCount + 1),
                         })
                       }
-                      className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-[#161920] border border-[#252935] rounded-md text-[#D6D6D2] hover:border-[#474D61] cursor-pointer"
+                      className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-[#161920] border border-[#252935] rounded-md text-[#D6D6D2] hover:border-[#474D61] disabled:opacity-40 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -586,22 +671,31 @@ export function DetailDrawer({
 
               {/* Personal Screening Notes */}
               <div className="pt-6 border-t border-[#1E212B]">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="screening-notes"
                     className="text-xs font-medium text-[#8E919E]"
                   >
                     Screening Notes
                   </label>
-                  {savedNotice && (
-                    <span className="text-xs text-[#86EFAC]">Notes saved</span>
-                  )}
+                  <div className="flex items-center gap-2.5 text-xs">
+                    {savedNotice ? (
+                      <span className="text-[#86EFAC]">Notes saved</span>
+                    ) : hasUnsavedNotes ? (
+                      <span className="text-[#F5C518]">Unsaved changes</span>
+                    ) : null}
+                    <span className="font-mono text-[#7C808E] tabular-nums">
+                      {notesDraft.length}/{MAX_NOTES_LENGTH}
+                    </span>
+                  </div>
                 </div>
                 <textarea
                   id="screening-notes"
                   rows={5}
+                  maxLength={MAX_NOTES_LENGTH}
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
+                  onBlur={() => commitNotesIfDirty(false)}
                   placeholder="Write your thoughts, favorite scene, or screening format..."
                   className="mt-2.5 w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#161920] text-[#F3F2EE] placeholder:text-[#6C6F7D] border border-[#252935] rounded-md focus:border-[#EAB308] focus:outline-none resize-y"
                 />

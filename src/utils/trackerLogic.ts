@@ -8,6 +8,15 @@ import type {
   TrackerState,
   UserEntry,
 } from '../types/media';
+import {
+  MAX_EPISODES_WATCHED,
+  MAX_NOTES_LENGTH,
+  MAX_REWATCH_COUNT,
+  isValidMediaId,
+  sanitizeTrackerEntryFields,
+} from './firestorePayloads';
+
+export { MAX_EPISODES_WATCHED, MAX_NOTES_LENGTH, MAX_REWATCH_COUNT };
 
 export const STORAGE_KEY = 'canon250.tracker.v2';
 
@@ -28,14 +37,24 @@ export function getEntry(state: TrackerState, id: string): UserEntry {
   return state.entries[id] ?? createEmptyEntry('');
 }
 
+export function hasEntryActivity(entry: UserEntry): boolean {
+  return (
+    entry.watched ||
+    entry.watchlist ||
+    entry.personalRating !== null ||
+    entry.watchedDate !== null ||
+    entry.rewatchCount > 0 ||
+    entry.episodesWatched > 0 ||
+    entry.notes.trim().length > 0
+  );
+}
+
 export function todayDateString(now = new Date()): string {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
-
-export const MAX_EPISODES_WATCHED = 2000;
 
 export function toggleWatched(
   state: TrackerState,
@@ -44,14 +63,53 @@ export function toggleWatched(
 ): TrackerState {
   const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
   const nextWatched = !prev.watched;
+  const clearingSingleWatch = !nextWatched && prev.rewatchCount <= 1;
+
   const nextEntry: UserEntry = {
     ...prev,
     watched: nextWatched,
     // Marking watched automatically removes it from the "to watch" queue
     watchlist: nextWatched ? false : prev.watchlist,
-    watchedDate: nextWatched ? prev.watchedDate ?? todayDateString(now) : prev.watchedDate,
-    rewatchCount: nextWatched ? Math.max(1, prev.rewatchCount) : prev.rewatchCount,
+    watchedDate: nextWatched
+      ? prev.watchedDate ?? todayDateString(now)
+      : clearingSingleWatch
+        ? null
+        : prev.watchedDate,
+    rewatchCount: nextWatched
+      ? Math.max(1, prev.rewatchCount)
+      : clearingSingleWatch
+        ? 0
+        : prev.rewatchCount,
     episodesWatched: prev.episodesWatched,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [item.id]: nextEntry,
+    },
+  };
+}
+
+/**
+ * Logs a completed rewatch for an already-watched title queued in the watchlist:
+ * increments rewatchCount (capped at MAX_REWATCH_COUNT), updates watchedDate,
+ * keeps watched=true, and removes it from the watchlist queue.
+ */
+export function logRewatch(
+  state: TrackerState,
+  item: MediaItem,
+  now = new Date(),
+): TrackerState {
+  const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
+  const nextEntry: UserEntry = {
+    ...prev,
+    watched: true,
+    watchlist: false,
+    watchedDate: todayDateString(now),
+    rewatchCount: Math.min(MAX_REWATCH_COUNT, Math.max(1, prev.rewatchCount) + 1),
     updatedAt: now.toISOString(),
   };
 
@@ -95,9 +153,18 @@ export function setPersonalRating(
   const clamped =
     rating === null ? null : Math.max(1, Math.min(10, Math.round(rating)));
   const prev = state.entries[id] ?? createEmptyEntry(now.toISOString());
+  const autoMarkWatched = clamped !== null && !prev.watched;
   const nextEntry: UserEntry = {
     ...prev,
     personalRating: clamped,
+    watched: autoMarkWatched ? true : prev.watched,
+    watchlist: autoMarkWatched ? false : prev.watchlist,
+    watchedDate: autoMarkWatched
+      ? prev.watchedDate ?? todayDateString(now)
+      : prev.watchedDate,
+    rewatchCount: autoMarkWatched
+      ? Math.max(1, prev.rewatchCount)
+      : prev.rewatchCount,
     updatedAt: now.toISOString(),
   };
 
@@ -124,15 +191,41 @@ export function updateEntryDetails(
   const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
   const nextEpisodes =
     patch.episodesWatched !== undefined
-      ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.round(patch.episodesWatched)))
+      ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(patch.episodesWatched)))
       : prev.episodesWatched;
 
-  const nextWatched = patch.watched !== undefined ? patch.watched : prev.watched;
-  const nextWatchlist = patch.watchlist !== undefined ? patch.watchlist : prev.watchlist;
-  const nextWatchedDate = patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
+  const settingWatchDate =
+    patch.watched === undefined &&
+    typeof patch.watchedDate === 'string' &&
+    patch.watchedDate.length === 10 &&
+    !prev.watched;
+
+  const nextWatched =
+    patch.watched !== undefined
+      ? patch.watched
+      : settingWatchDate
+        ? true
+        : prev.watched;
+  const nextWatchlist =
+    patch.watchlist !== undefined
+      ? patch.watchlist
+      : settingWatchDate
+        ? false
+        : prev.watchlist;
+  const nextWatchedDate =
+    patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
 
   const nextRewatch =
-    patch.rewatchCount !== undefined ? Math.max(0, Math.min(99, patch.rewatchCount)) : prev.rewatchCount;
+    patch.rewatchCount !== undefined
+      ? Math.max(0, Math.min(MAX_REWATCH_COUNT, Math.floor(patch.rewatchCount)))
+      : settingWatchDate
+        ? Math.max(1, prev.rewatchCount)
+        : prev.rewatchCount;
+
+  const nextNotes =
+    patch.notes !== undefined
+      ? patch.notes.slice(0, MAX_NOTES_LENGTH)
+      : prev.notes;
 
   const nextEntry: UserEntry = {
     ...prev,
@@ -142,6 +235,7 @@ export function updateEntryDetails(
     watchedDate: nextWatchedDate,
     rewatchCount: nextRewatch,
     episodesWatched: nextEpisodes,
+    notes: nextNotes,
     updatedAt: now.toISOString(),
   };
 
@@ -151,6 +245,52 @@ export function updateEntryDetails(
       ...state.entries,
       [item.id]: nextEntry,
     },
+  };
+}
+
+function parseIsoMillis(iso: string | undefined): number {
+  if (!iso) return 0;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Merges locally tracked entries into cloud entries using activity & updatedAt
+ * timestamps rather than blindly overwriting newer local progress with older/empty cloud docs.
+ */
+export function mergeTrackerStates(
+  localState: TrackerState,
+  cloudState: TrackerState,
+): {
+  mergedEntries: Record<string, UserEntry>;
+  entriesToUpload: Record<string, UserEntry>;
+  mergedCount: number;
+} {
+  const mergedEntries: Record<string, UserEntry> = { ...cloudState.entries };
+  const entriesToUpload: Record<string, UserEntry> = {};
+
+  for (const [mediaId, localEntry] of Object.entries(localState.entries)) {
+    if (!isValidMediaId(mediaId) || !hasEntryActivity(localEntry)) continue;
+
+    const cloudEntry = cloudState.entries[mediaId];
+    if (!cloudEntry || !hasEntryActivity(cloudEntry)) {
+      mergedEntries[mediaId] = localEntry;
+      entriesToUpload[mediaId] = localEntry;
+      continue;
+    }
+
+    const localTs = parseIsoMillis(localEntry.updatedAt);
+    const cloudTs = parseIsoMillis(cloudEntry.updatedAt);
+    if (localTs > cloudTs) {
+      mergedEntries[mediaId] = localEntry;
+      entriesToUpload[mediaId] = localEntry;
+    }
+  }
+
+  return {
+    mergedEntries,
+    entriesToUpload,
+    mergedCount: Object.keys(entriesToUpload).length,
   };
 }
 
@@ -445,32 +585,21 @@ export function parseImportedTrackerState(rawJson: string): {
     const sanitizedEntries: Record<string, UserEntry> = {};
 
     for (const [id, rawEntry] of Object.entries(entriesObj)) {
-      if (!/^(movie|tv)-\d{3}$/.test(id)) continue;
+      if (!isValidMediaId(id)) continue;
       if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
       const e = rawEntry as Record<string, unknown>;
-
-      const rating =
-        typeof e.personalRating === 'number' &&
-        Number.isFinite(e.personalRating) &&
-        e.personalRating >= 1 &&
-        e.personalRating <= 10
-          ? Math.round(e.personalRating)
-          : null;
-
-      sanitizedEntries[id] = {
+      const sanitized = sanitizeTrackerEntryFields({
         watched: Boolean(e.watched),
         watchlist: Boolean(e.watchlist),
-        personalRating: rating,
-        watchedDate: typeof e.watchedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.watchedDate) ? e.watchedDate : null,
-        rewatchCount:
-          typeof e.rewatchCount === 'number' && Number.isFinite(e.rewatchCount)
-            ? Math.max(0, Math.min(99, Math.round(e.rewatchCount)))
-            : 0,
-        episodesWatched:
-          typeof e.episodesWatched === 'number' && Number.isFinite(e.episodesWatched)
-            ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.round(e.episodesWatched)))
-            : 0,
-        notes: typeof e.notes === 'string' ? e.notes.slice(0, 2000) : '',
+        personalRating: typeof e.personalRating === 'number' ? e.personalRating : null,
+        watchedDate: typeof e.watchedDate === 'string' ? e.watchedDate : null,
+        rewatchCount: typeof e.rewatchCount === 'number' ? e.rewatchCount : 0,
+        episodesWatched: typeof e.episodesWatched === 'number' ? e.episodesWatched : 0,
+        notes: typeof e.notes === 'string' ? e.notes : '',
+      });
+
+      sanitizedEntries[id] = {
+        ...sanitized,
         updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
       };
     }

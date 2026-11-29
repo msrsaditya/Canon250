@@ -6,6 +6,8 @@ import { TOP_250_MOVIES } from '../data/movies250';
 import { TOP_250_SHOWS } from '../data/shows250';
 import { ALL_MEDIA, createEmptyTrackerState } from '../data/catalog';
 import {
+  MAX_NOTES_LENGTH,
+  MAX_REWATCH_COUNT,
   computeInsights,
   computeListSummary,
   filterAndSortItems,
@@ -13,6 +15,9 @@ import {
   formatRank,
   formatRuntime,
   formatYearSpan,
+  hasEntryActivity,
+  logRewatch,
+  mergeTrackerStates,
   parseImportedTrackerState,
   pickNextCandidates,
   selectRandomCandidate,
@@ -22,7 +27,12 @@ import {
   toggleWatchlist,
   updateEntryDetails,
 } from './trackerLogic';
-import { getImageUrlMap, getMediaImages, parseImagesCsv } from './imageTable';
+import {
+  getImageUrlMap,
+  getMediaImages,
+  getResizedImdbImageUrl,
+  parseImagesCsv,
+} from './imageTable';
 import type { TrackerState } from '../types/media';
 
 function parseCSV(text: string): Array<Record<string, string>> {
@@ -361,4 +371,129 @@ test('images.csv and cached URL lookup table cover all 500 imdb_ids with exact p
     const fromCache = getMediaImages(item.imdbId);
     assert.deepEqual(fromCache, fromCsv);
   }
+});
+
+test('accidental watch then unwatch clears ghost activity while multi-watch preserves history', () => {
+  const movie = TOP_250_MOVIES[0];
+  const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+  let state = createEmptyTrackerState();
+
+  state = toggleWatched(state, movie, fixedNow);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].rewatchCount, 1);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-11-29');
+
+  // Immediate unwatch should leave zero ghost activity
+  state = toggleWatched(state, movie, fixedNow);
+  assert.equal(state.entries[movie.id].watched, false);
+  assert.equal(state.entries[movie.id].rewatchCount, 0);
+  assert.equal(state.entries[movie.id].watchedDate, null);
+  assert.equal(hasEntryActivity(state.entries[movie.id]), false);
+
+  // Multi-watch title preserves historical date & viewings count when unmarked
+  state = toggleWatched(state, movie, fixedNow);
+  state = updateEntryDetails(state, movie, { rewatchCount: 3 }, fixedNow);
+  state = toggleWatched(state, movie, fixedNow);
+  assert.equal(state.entries[movie.id].watched, false);
+  assert.equal(state.entries[movie.id].rewatchCount, 3);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-11-29');
+});
+
+test('logRewatch increments viewings, keeps watched true, and clears watchlist queue', () => {
+  const movie = TOP_250_MOVIES[2];
+  const dayOne = new Date('2026-11-20T12:00:00.000Z');
+  const dayTwo = new Date('2026-11-29T12:00:00.000Z');
+  let state = createEmptyTrackerState();
+
+  state = toggleWatched(state, movie, dayOne);
+  state = toggleWatchlist(state, movie, dayOne);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].watchlist, true);
+  assert.equal(state.entries[movie.id].rewatchCount, 1);
+
+  state = logRewatch(state, movie, dayTwo);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].watchlist, false);
+  assert.equal(state.entries[movie.id].rewatchCount, 2);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-11-29');
+});
+
+test('setPersonalRating auto-marks unwatched titles as watched and clears watchlist', () => {
+  const movie = TOP_250_MOVIES[3];
+  const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+  let state = toggleWatchlist(createEmptyTrackerState(), movie, fixedNow);
+
+  state = setPersonalRating(state, movie.id, 9, fixedNow);
+  assert.equal(state.entries[movie.id].personalRating, 9);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].watchlist, false);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-11-29');
+  assert.equal(state.entries[movie.id].rewatchCount, 1);
+});
+
+test('updateEntryDetails clamps notes and rewatchCount and auto-watches on watchedDate', () => {
+  const movie = TOP_250_MOVIES[4];
+  const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+  let state = createEmptyTrackerState();
+
+  state = updateEntryDetails(
+    state,
+    movie,
+    {
+      notes: 'x'.repeat(MAX_NOTES_LENGTH + 250),
+      rewatchCount: 999,
+      watchedDate: '2026-10-15',
+    },
+    fixedNow,
+  );
+
+  assert.equal(state.entries[movie.id].notes.length, MAX_NOTES_LENGTH);
+  assert.equal(state.entries[movie.id].rewatchCount, MAX_REWATCH_COUNT);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-10-15');
+});
+
+test('mergeTrackerStates prefers newer updatedAt and skips inactive cloud ghost entries', () => {
+  const movieA = TOP_250_MOVIES[0];
+  const movieB = TOP_250_MOVIES[1];
+  const movieC = TOP_250_MOVIES[2];
+  const older = new Date('2026-11-01T10:00:00.000Z');
+  const newer = new Date('2026-11-29T10:00:00.000Z');
+
+  // Local has newer movieA, local-only movieB, and older movieC
+  let local = createEmptyTrackerState();
+  local = toggleWatched(local, movieA, newer);
+  local = setPersonalRating(local, movieA.id, 10, newer);
+  local = toggleWatchlist(local, movieB, newer);
+  local = toggleWatched(local, movieC, older);
+
+  // Cloud has older ghost/unwatched movieA and newer movieC with rating 8
+  let cloud = createEmptyTrackerState();
+  cloud = toggleWatched(cloud, movieA, older);
+  cloud = toggleWatched(cloud, movieA, older); // unwatched ghost (inactive)
+  cloud = toggleWatched(cloud, movieC, newer);
+  cloud = setPersonalRating(cloud, movieC.id, 8, newer);
+
+  const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(local, cloud);
+  assert.equal(mergedCount, 2);
+  assert.ok(entriesToUpload[movieA.id]);
+  assert.ok(entriesToUpload[movieB.id]);
+  assert.equal(entriesToUpload[movieC.id], undefined);
+  assert.equal(mergedEntries[movieA.id].personalRating, 10);
+  assert.equal(mergedEntries[movieB.id].watchlist, true);
+  assert.equal(mergedEntries[movieC.id].personalRating, 8);
+});
+
+test('getResizedImdbImageUrl rewrites full-size Amazon/IMDb URLs without mutating other URLs', () => {
+  const raw =
+    'https://m.media-amazon.com/images/M/MV5BMDAyY2FhYjctNDc5OS00MDNlLThiMGUtY2UxYWVkNGY2ZjljXkEyXkFqcGc@._V1_.jpg';
+  assert.equal(
+    getResizedImdbImageUrl(raw, 160),
+    'https://m.media-amazon.com/images/M/MV5BMDAyY2FhYjctNDc5OS00MDNlLThiMGUtY2UxYWVkNGY2ZjljXkEyXkFqcGc@._V1_UX160_.jpg',
+  );
+  assert.equal(
+    getResizedImdbImageUrl('https://example.com/custom.webp', 160),
+    'https://example.com/custom.webp',
+  );
+  assert.equal(getResizedImdbImageUrl('', 160), '');
 });

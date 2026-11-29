@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Bookmark, Check, Star } from 'lucide-react';
 import type { MediaItem, TrackerState } from '../types/media';
 import { PosterThumb } from './PosterThumb';
@@ -12,7 +13,7 @@ interface CatalogGridProps {
   onResetFilters?: () => void;
 }
 
-export function CatalogGrid({
+export const CatalogGrid = memo(function CatalogGrid({
   items,
   trackerState,
   onToggleWatched,
@@ -152,4 +153,4 @@ export function CatalogGrid({
       })}
     </div>
   );
-}
+});

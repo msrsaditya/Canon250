@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bookmark, Check, ChevronDown, ChevronUp, Star } from 'lucide-react';
 import type { MediaItem, UserEntry } from '../types/media';
 import { CINEMA_IMAGES } from '../data/catalog';
-import { getMediaImages } from '../utils/imageTable';
+import { getMediaImages, getResizedImdbImageUrl } from '../utils/imageTable';
 import { formatItemRuntime, formatRank, formatYearSpan } from '../utils/trackerLogic';
 import { PosterThumb } from './PosterThumb';
 
@@ -25,22 +25,27 @@ export function SpotlightBanner({
   onToggleWatchlist,
   onOpenDetail,
 }: SpotlightBannerProps) {
-  const { backdropUrl } = getMediaImages(item.imdbId);
-  const [backdropFailed, setBackdropFailed] = useState(false);
+  const { backdropUrl: rawBackdropUrl } = getMediaImages(item.imdbId);
+  const resizedBackdropUrl = getResizedImdbImageUrl(rawBackdropUrl, 1280);
+  const [backdropStage, setBackdropStage] = useState<'resized' | 'raw' | 'fallback'>('resized');
 
   useEffect(() => {
-    setBackdropFailed(false);
-  }, [item.imdbId, backdropUrl]);
+    setBackdropStage('resized');
+  }, [item.imdbId, rawBackdropUrl]);
 
   const fallbackSrc =
     item.type === 'movie' ? CINEMA_IMAGES.moviesSpotlight : CINEMA_IMAGES.showsSpotlight;
-  const imageSrc = backdropUrl && !backdropFailed ? backdropUrl : fallbackSrc;
-  const imageAlt =
-    backdropUrl && !backdropFailed
-      ? `Still frame from ${item.title}`
-      : item.type === 'movie'
-        ? 'Atmospheric 35mm cinema still'
-        : 'Private film archive screening room';
+  const usingExternalBackdrop = Boolean(rawBackdropUrl) && backdropStage !== 'fallback';
+  const imageSrc = usingExternalBackdrop
+    ? backdropStage === 'resized'
+      ? resizedBackdropUrl
+      : rawBackdropUrl
+    : fallbackSrc;
+  const imageAlt = usingExternalBackdrop
+    ? `Still frame from ${item.title}`
+    : item.type === 'movie'
+      ? 'Atmospheric 35mm cinema still'
+      : 'Private film archive screening room';
 
   const conciseMeta = [
     formatYearSpan(item),
@@ -96,7 +101,13 @@ export function SpotlightBanner({
           referrerPolicy="no-referrer"
           loading="eager"
           decoding="async"
-          onError={() => setBackdropFailed(true)}
+          onError={() =>
+            setBackdropStage((prev) =>
+              prev === 'resized' && resizedBackdropUrl !== rawBackdropUrl
+                ? 'raw'
+                : 'fallback',
+            )
+          }
           className="w-full h-full object-cover object-center opacity-40"
         />
         <div

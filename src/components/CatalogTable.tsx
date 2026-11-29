@@ -1,5 +1,7 @@
+import { memo } from 'react';
 import { Bookmark, Check, Star } from 'lucide-react';
 import type { MediaItem, TrackerState } from '../types/media';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { PosterThumb } from './PosterThumb';
 import {
   formatItemRuntime,
@@ -17,7 +19,7 @@ interface CatalogTableProps {
   onResetFilters?: () => void;
 }
 
-export function CatalogTable({
+export const CatalogTable = memo(function CatalogTable({
   items,
   trackerState,
   onToggleWatched,
@@ -25,6 +27,7 @@ export function CatalogTable({
   onOpenDetail,
   onResetFilters,
 }: CatalogTableProps) {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   if (items.length === 0) {
     return (
       <div className="py-16 sm:py-20 px-6 text-center border-t border-[#1E212B]">
@@ -47,8 +50,8 @@ export function CatalogTable({
 
   return (
     <div className="border-t border-[#1E212B]">
-      {/* Mobile touch-first list (zero horizontal scrolling, 44px touch targets) */}
-      <ul className="md:hidden divide-y divide-[#181B23]" aria-label="Catalog list">
+      {!isDesktop ? (
+      <ul className="divide-y divide-[#181B23]" aria-label="Catalog list">
         {items.map((item) => {
           const entry = getEntry(trackerState, item.id);
           const isInProgressTv =
@@ -157,9 +160,8 @@ export function CatalogTable({
           );
         })}
       </ul>
-
-      {/* Tablet & Desktop editorial ledger table */}
-      <div className="hidden md:block overflow-x-auto">
+      ) : (
+      <div className="overflow-x-auto">
         <table className="w-full table-fixed text-left border-collapse">
           <thead>
             <tr className="border-b border-[#1E212B] text-xs font-medium text-[#7C808E]">
@@ -324,6 +326,7 @@ export function CatalogTable({
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
-}
+});
