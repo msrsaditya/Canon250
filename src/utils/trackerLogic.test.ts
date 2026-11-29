@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { TOP_250_MOVIES } from '../data/movies250';
 import { TOP_250_SHOWS } from '../data/shows250';
 import { ALL_MEDIA, createEmptyTrackerState } from '../data/catalog';
@@ -7,8 +9,10 @@ import {
   computeInsights,
   computeListSummary,
   filterAndSortItems,
+  formatItemRuntime,
   formatRank,
   formatRuntime,
+  formatYearSpan,
   parseImportedTrackerState,
   pickNextCandidates,
   selectRandomCandidate,
@@ -18,44 +22,157 @@ import {
   toggleWatchlist,
   updateEntryDetails,
 } from './trackerLogic';
+import { getImageUrlMap, getMediaImages, parseImagesCsv } from './imageTable';
 import type { TrackerState } from '../types/media';
 
-test('catalog integrity: exact 250 movies and 250 TV shows with sequential ranks and unique IDs', () => {
-  assert.equal(TOP_250_MOVIES.length, 250, `Expected 250 movies, got ${TOP_250_MOVIES.length}`);
-  assert.equal(TOP_250_SHOWS.length, 250, `Expected 250 TV shows, got ${TOP_250_SHOWS.length}`);
+function parseCSV(text: string): Array<Record<string, string>> {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
 
-  const seenIds = new Set<string>();
-  const seenMovieTitles = new Set<string>();
-  const seenShowTitles = new Set<string>();
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      // ignore CR
+    } else if (ch === '\n') {
+      row.push(field);
+      field = '';
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length > 0) {
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+  }
 
-  TOP_250_MOVIES.forEach((m, i) => {
-    assert.equal(m.rank, i + 1);
-    assert.equal(m.type, 'movie');
-    assert.ok(!seenIds.has(m.id), `Duplicate ID ${m.id}`);
-    assert.ok(!seenMovieTitles.has(m.title), `Duplicate movie title ${m.title}`);
-    seenIds.add(m.id);
-    seenMovieTitles.add(m.title);
-    assert.ok(m.year >= 1920 && m.year <= 2026);
-    assert.ok(m.imdbRating >= 7.5 && m.imdbRating <= 10);
-    assert.ok(m.runtimeMins >= 40);
-    assert.ok(m.genres.length >= 1);
+  const headers = rows[0].map((h, idx) => (idx === 0 ? h.replace(/^\uFEFF/, '') : h));
+  return rows.slice(1).map((r) => {
+    const obj: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      obj[h] = r[idx] ?? '';
+    });
+    return obj;
   });
+}
 
-  TOP_250_SHOWS.forEach((s, i) => {
-    assert.equal(s.rank, i + 1);
-    assert.equal(s.type, 'tv');
-    assert.ok(!seenIds.has(s.id), `Duplicate ID ${s.id}`);
-    assert.ok(!seenShowTitles.has(s.title), `Duplicate TV show title ${s.title}`);
-    seenIds.add(s.id);
-    seenShowTitles.add(s.title);
-    assert.ok(s.year >= 1950 && s.year <= 2026);
-    assert.ok(s.imdbRating >= 7.5 && s.imdbRating <= 10);
-    assert.ok((s.episodes ?? 0) >= 1);
-    assert.ok(s.genres.length >= 1);
+function splitSemi(val: string): string[] {
+  const trimmed = val.trim();
+  if (!trimmed) return [];
+  return trimmed.split('; ').map((s) => s.trim()).filter(Boolean);
+}
+
+function optionalInt(val: string): number | null {
+  const trimmed = val.trim();
+  return trimmed ? Number(trimmed) : null;
+}
+
+function optionalStr(val: string): string | null {
+  const trimmed = val.trim();
+  return trimmed ? trimmed : null;
+}
+
+test('100% exact field-by-field parity with authoritative IMDb Top 250 Movies CSV', () => {
+  const csvPath = path.resolve(
+    process.cwd(),
+    'public/assets/aistudio/imdb_top250_movies_ed94f90b.csv',
+  );
+  const rows = parseCSV(fs.readFileSync(csvPath, 'utf8'));
+  assert.equal(rows.length, 250);
+  assert.equal(TOP_250_MOVIES.length, 250);
+
+  const seenImdbIds = new Set<string>();
+  rows.forEach((r, i) => {
+    const item = TOP_250_MOVIES[i];
+    assert.equal(item.id, `movie-${String(i + 1).padStart(3, '0')}`);
+    assert.equal(item.type, 'movie');
+    assert.equal(item.rank, Number(r.rank));
+    assert.equal(item.title, r.title);
+    assert.equal(item.originalTitle, r.original_title);
+    assert.equal(item.year, Number(r.year));
+    assert.equal(item.years, r.year);
+    assert.equal(item.imdbRating, Number(r.rating));
+    assert.equal(item.votes, Number(r.votes));
+    assert.equal(item.imdbId, r.imdb_id);
+    assert.ok(!seenImdbIds.has(item.imdbId), `Duplicate movie IMDb ID ${item.imdbId}`);
+    seenImdbIds.add(item.imdbId);
+    assert.deepEqual(item.directors, splitSemi(r.directors));
+    assert.deepEqual(item.writers, splitSemi(r.writers));
+    assert.deepEqual(item.stars, splitSemi(r.stars));
+    assert.deepEqual(item.genres, splitSemi(r.genres));
+    assert.equal(item.runtimeMins, optionalInt(r.runtime_minutes));
+    assert.equal(item.certificate, optionalStr(r.certificate));
+    assert.deepEqual(item.countries, splitSemi(r.countries));
+    assert.deepEqual(item.languages, splitSemi(r.languages));
+    assert.equal(item.releaseDate, optionalStr(r.release_date));
+    assert.equal(item.metascore, optionalInt(r.metascore));
+    assert.equal(item.awardsWins, optionalInt(r.prestigious_awards_wins));
+    assert.equal(item.awardsNominations, optionalInt(r.prestigious_awards_nominations));
+    assert.equal(item.synopsis, r.plot);
   });
 });
 
-test('toggleWatched clears watchlist, sets watchedDate, and fills TV episodes', () => {
+test('100% exact field-by-field parity with authoritative IMDb Top 250 TV Shows CSV', () => {
+  const csvPath = path.resolve(
+    process.cwd(),
+    'public/assets/aistudio/imdb_top250_tv_7d304381.csv',
+  );
+  const rows = parseCSV(fs.readFileSync(csvPath, 'utf8'));
+  assert.equal(rows.length, 250);
+  assert.equal(TOP_250_SHOWS.length, 250);
+
+  const seenImdbIds = new Set<string>();
+  rows.forEach((r, i) => {
+    const item = TOP_250_SHOWS[i];
+    assert.equal(item.id, `tv-${String(i + 1).padStart(3, '0')}`);
+    assert.equal(item.type, 'tv');
+    assert.equal(item.rank, Number(r.rank));
+    assert.equal(item.title, r.title);
+    assert.equal(item.originalTitle, r.original_title);
+    assert.equal(item.years, r.years);
+    assert.equal(item.year, Number(r.years.slice(0, 4)));
+    assert.equal(item.showType, r.type);
+    assert.equal(item.imdbRating, Number(r.rating));
+    assert.equal(item.votes, Number(r.votes));
+    assert.equal(item.imdbId, r.imdb_id);
+    assert.ok(!seenImdbIds.has(item.imdbId), `Duplicate TV IMDb ID ${item.imdbId}`);
+    seenImdbIds.add(item.imdbId);
+    assert.deepEqual(item.directors, splitSemi(r.episode_directors));
+    assert.deepEqual(item.writers, splitSemi(r.writers));
+    assert.deepEqual(item.stars, splitSemi(r.stars));
+    assert.deepEqual(item.genres, splitSemi(r.genres));
+    assert.equal(item.runtimeMins, optionalInt(r.runtime_minutes_per_episode));
+    assert.equal(item.certificate, optionalStr(r.certificate));
+    assert.deepEqual(item.countries, splitSemi(r.countries));
+    assert.deepEqual(item.languages, splitSemi(r.languages));
+    assert.equal(item.releaseDate, optionalStr(r.release_date));
+    assert.equal(item.metascore, null);
+    assert.equal(item.awardsWins, optionalInt(r.prestigious_awards_wins));
+    assert.equal(item.awardsNominations, optionalInt(r.prestigious_awards_nominations));
+    assert.equal(item.synopsis, r.plot);
+  });
+});
+
+test('toggleWatched clears watchlist and sets watchedDate without fabricating episode counts', () => {
   const empty: TrackerState = { version: 1, entries: {} };
   const chernobyl = TOP_250_SHOWS.find((s) => s.title === 'Chernobyl')!;
   const fixedNow = new Date('2026-11-28T12:00:00.000Z');
@@ -68,22 +185,20 @@ test('toggleWatched clears watchlist, sets watchedDate, and fills TV episodes', 
   assert.equal(watched.entries[chernobyl.id].watched, true);
   assert.equal(watched.entries[chernobyl.id].watchlist, false);
   assert.equal(watched.entries[chernobyl.id].watchedDate, '2026-11-28');
-  assert.equal(watched.entries[chernobyl.id].episodesWatched, chernobyl.episodes);
+  assert.equal(watched.entries[chernobyl.id].episodesWatched, 0);
 });
 
-test('updating TV episodesWatched to total automatically marks show watched', () => {
+test('updating TV episodesWatched logs episode count cleanly and clamps within bounds', () => {
   const empty: TrackerState = { version: 1, entries: {} };
-  const chernobyl = TOP_250_SHOWS.find((s) => s.title === 'Chernobyl')!;
+  const breakingBad = TOP_250_SHOWS[0];
   const fixedNow = new Date('2026-11-28T12:00:00.000Z');
 
-  const partial = updateEntryDetails(empty, chernobyl, { episodesWatched: 3 }, fixedNow);
-  assert.equal(partial.entries[chernobyl.id].episodesWatched, 3);
-  assert.equal(partial.entries[chernobyl.id].watched, false);
+  const partial = updateEntryDetails(empty, breakingBad, { episodesWatched: 12 }, fixedNow);
+  assert.equal(partial.entries[breakingBad.id].episodesWatched, 12);
+  assert.equal(partial.entries[breakingBad.id].watched, false);
 
-  const finished = updateEntryDetails(partial, chernobyl, { episodesWatched: 5 }, fixedNow);
-  assert.equal(finished.entries[chernobyl.id].episodesWatched, 5);
-  assert.equal(finished.entries[chernobyl.id].watched, true);
-  assert.equal(finished.entries[chernobyl.id].watchedDate, '2026-11-28');
+  const clampedHigh = updateEntryDetails(partial, breakingBad, { episodesWatched: 9999 }, fixedNow);
+  assert.equal(clampedHigh.entries[breakingBad.id].episodesWatched, 2000);
 });
 
 test('default tracker state starts completely empty with zero progress', () => {
@@ -96,20 +211,30 @@ test('default tracker state starts completely empty with zero progress', () => {
   assert.equal(summary.percentage, 0);
 });
 
-test('filterAndSortItems supports query, status, genre, decade, and sorting', () => {
+test('filterAndSortItems supports query across CSV metadata, status, genre, decade, and nullable runtime sort', () => {
   let state = createEmptyTrackerState();
   state = toggleWatched(state, TOP_250_MOVIES[0]);
   state = toggleWatched(state, TOP_250_MOVIES[1]);
 
-  const searchRes = filterAndSortItems(TOP_250_MOVIES, state, {
+  const searchByTitle = filterAndSortItems(TOP_250_MOVIES, state, {
     query: 'Inception',
     status: 'all',
     genre: 'all',
     decade: 'all',
     sort: 'rank-asc',
   });
-  assert.equal(searchRes.length, 1);
-  assert.equal(searchRes[0].title, 'Inception');
+  assert.equal(searchByTitle.length, 1);
+  assert.equal(searchByTitle[0].title, 'Inception');
+
+  const searchByImdbId = filterAndSortItems(TOP_250_SHOWS, state, {
+    query: 'tt0903747',
+    status: 'all',
+    genre: 'all',
+    decade: 'all',
+    sort: 'rank-asc',
+  });
+  assert.equal(searchByImdbId.length, 1);
+  assert.equal(searchByImdbId[0].title, 'Breaking Bad');
 
   const watchedOnly = filterAndSortItems(TOP_250_MOVIES, state, {
     query: '',
@@ -121,15 +246,16 @@ test('filterAndSortItems supports query, status, genre, decade, and sorting', ()
   assert.equal(watchedOnly.length, 2);
   assert.equal(watchedOnly[0].rank, 1);
 
-  const sciFi2010s = filterAndSortItems(TOP_250_MOVIES, state, {
+  const tvShortest = filterAndSortItems(TOP_250_SHOWS, state, {
     query: '',
     status: 'all',
-    genre: 'Sci-Fi',
-    decade: '2010',
-    sort: 'rating-desc',
+    genre: 'all',
+    decade: 'all',
+    sort: 'runtime-asc',
   });
-  assert.ok(sciFi2010s.length >= 2);
-  assert.ok(sciFi2010s.every((m) => m.genres.includes('Sci-Fi') && m.decade === 2010));
+  // Unlisted TV runtimes (null) must sort last
+  assert.equal(tvShortest[tvShortest.length - 1].runtimeMins, null);
+  assert.ok(tvShortest[0].runtimeMins !== null);
 });
 
 test('computeListSummary and computeInsights calculate accurate percentages and taste delta', () => {
@@ -170,7 +296,7 @@ test('pickNextCandidates excludes watched titles and respects criteria', () => {
   assert.ok(candidates.length > 0);
   assert.ok(candidates.every((c) => c.type === 'movie'));
   assert.ok(candidates.every((c) => !state.entries[c.id]?.watched));
-  assert.ok(candidates.every((c) => c.runtimeMins <= 140));
+  assert.ok(candidates.every((c) => c.runtimeMins !== null && c.runtimeMins <= 140));
 
   const first = selectRandomCandidate(candidates, null, () => 0);
   const second = selectRandomCandidate(candidates, first?.id, () => 0);
@@ -199,11 +325,40 @@ test('JSON backup round-trip and malformed input rejection', () => {
   assert.ok(missingEntries.error);
 });
 
-test('formatting helpers produce consistent tabular strings', () => {
-  assert.equal(formatRank(1), '#001');
-  assert.equal(formatRank(42), '#042');
+test('formatting helpers produce consistent tabular strings and preserve exact CSV years', () => {
+  assert.equal(formatRank(1), '#1');
+  assert.equal(formatRank(42), '#42');
   assert.equal(formatRank(250), '#250');
   assert.equal(formatRuntime(142), '2h 22m');
   assert.equal(formatRuntime(120), '2h');
   assert.equal(formatRuntime(45), '45m');
+  assert.equal(formatRuntime(null), '—');
+  assert.equal(formatYearSpan(TOP_250_SHOWS[0]), '2008–2013');
+  assert.equal(formatYearSpan(TOP_250_SHOWS[13]), '2018–');
+  assert.equal(formatItemRuntime(TOP_250_MOVIES[0]), '2h 22m');
+  assert.equal(formatItemRuntime(TOP_250_SHOWS[0]), '48m/ep');
+  assert.equal(formatItemRuntime(TOP_250_SHOWS[68]), '—');
+});
+
+test('images.csv and cached URL lookup table cover all 500 imdb_ids with exact parity', () => {
+  const csvPath = path.resolve(process.cwd(), 'public/images.csv');
+  const csvText = fs.readFileSync(csvPath, 'utf8');
+  const parsed = parseImagesCsv(csvText);
+
+  assert.equal(Object.keys(parsed).length, 500);
+  // Cached map returns the same singleton reference across calls
+  const mapA = getImageUrlMap();
+  const mapB = getImageUrlMap();
+  assert.equal(mapA, mapB);
+  assert.equal(mapA.size, 500);
+
+  for (const item of ALL_MEDIA) {
+    const fromCsv = parsed[item.imdbId];
+    assert.ok(fromCsv, `Missing images.csv row for ${item.imdbId} (${item.title})`);
+    assert.match(fromCsv.posterUrl, /^https:\/\//, `Invalid poster_url for ${item.imdbId}`);
+    assert.match(fromCsv.backdropUrl, /^https:\/\//, `Invalid backdrop_url for ${item.imdbId}`);
+
+    const fromCache = getMediaImages(item.imdbId);
+    assert.deepEqual(fromCache, fromCsv);
+  }
 });

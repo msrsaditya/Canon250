@@ -40,17 +40,22 @@ export function AccountModal({
   } = useAuth();
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [onClose]);
 
   const handleGoogleSignIn = async () => {
     const ok = await signInWithGoogle();
     if (ok) {
-      // Keep modal open briefly or let user see signed-in state & sync option
       clearAuthError();
     }
   };
@@ -62,7 +67,7 @@ export function AccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-modal-title"
@@ -73,8 +78,8 @@ export function AccountModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-md bg-[#121419] border border-[#2A2E3A] rounded-lg shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#23262F]">
+      <div className="relative z-10 w-full sm:max-w-md max-h-[90dvh] flex flex-col bg-[#111318] border-t sm:border border-[#22252F] rounded-t-2xl sm:rounded-lg shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#1E212B] shrink-0">
           <div className="flex items-center gap-2.5">
             <Cloud className="w-4 h-4 text-[#F5C518]" aria-hidden="true" />
             <h2
@@ -88,13 +93,13 @@ export function AccountModal({
             type="button"
             onClick={onClose}
             aria-label="Close account modal"
-            className="p-1.5 text-[#9A9CA6] hover:text-white rounded-md hover:bg-[#1B1E26] cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 inline-flex items-center justify-center text-[#8E919E] hover:text-white rounded-md hover:bg-[#1B1E26] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5 overflow-y-auto overscroll-y-contain">
           {!user ? (
             <>
               <div className="space-y-2">
@@ -122,7 +127,7 @@ export function AccountModal({
                 type="button"
                 disabled={signingIn}
                 onClick={handleGoogleSignIn}
-                className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold bg-[#F3F2EE] text-[#0D0E11] hover:bg-white disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold bg-[#F3F2EE] text-[#0D0E11] hover:bg-white active:scale-[0.98] disabled:opacity-60 rounded-md transition-all duration-150 cursor-pointer"
               >
                 <svg
                   className="w-4 h-4 shrink-0"
@@ -153,7 +158,7 @@ export function AccountModal({
             </>
           ) : (
             <>
-              <div className="flex items-center gap-3.5 pb-4 border-b border-[#23262F]">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-[#1E212B]">
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
@@ -213,7 +218,7 @@ export function AccountModal({
                     type="button"
                     disabled={importingLocal}
                     onClick={onSyncLocalToCloud}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#EAB308] text-[#0D0E11] hover:bg-[#F5C518] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#EAB308] text-[#0D0E11] hover:bg-[#F5C518] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
                   >
                     <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
@@ -229,7 +234,7 @@ export function AccountModal({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FCA5A5] bg-[#1A1619] border border-[#442529] hover:bg-[#241517] rounded-md transition-colors cursor-pointer"
+                  className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FCA5A5] bg-[#1A1619] border border-[#442529] hover:bg-[#241517] rounded-md transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Sign Out</span>
@@ -238,7 +243,7 @@ export function AccountModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-xs font-medium text-[#D6D6D2] hover:text-white bg-[#181B22] border border-[#2B2F3C] rounded-md transition-colors cursor-pointer"
+                  className="min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-medium text-[#D6D6D2] hover:text-white bg-[#181B22] border border-[#2B2F3C] rounded-md transition-colors cursor-pointer"
                 >
                   Done
                 </button>

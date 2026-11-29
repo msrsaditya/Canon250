@@ -15,17 +15,32 @@ export type SortOption =
 
 export type ViewMode = 'table' | 'grid';
 
+export type ShowType = 'TV Series' | 'TV Mini Series';
+
 export interface MediaItem {
   id: string;
   type: MediaType;
   rank: number;
   title: string;
+  originalTitle: string;
   year: number;
-  endYear?: number;
+  years: string; // Exact year / year-span string from CSV (e.g. "1994", "2008–2013", "2018–")
+  showType?: ShowType; // TV shows only: "TV Series" | "TV Mini Series"
   imdbRating: number;
-  creator: string; // Director for movies, Creator/Network for TV
-  runtimeMins: number; // Film runtime or average episode runtime
-  episodes?: number; // TV shows only
+  votes: number;
+  imdbId: string;
+  directors: string[]; // Directors (movies) or Episode Directors (TV)
+  writers: string[];
+  stars: string[];
+  creator: string; // Display summary of directors joined by ", "
+  runtimeMins: number | null; // Film runtime or episode runtime (null if unlisted in CSV)
+  certificate: string | null;
+  countries: string[];
+  languages: string[];
+  releaseDate: string | null;
+  metascore: number | null; // Movies only (null if unlisted)
+  awardsWins: number | null; // Prestigious awards wins
+  awardsNominations: number | null; // Prestigious awards nominations
   genres: string[];
   decade: number;
   synopsis: string;

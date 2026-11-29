@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { TOP_250_MOVIES } from './data/movies250';
 import { TOP_250_SHOWS } from './data/shows250';
 import {
@@ -50,11 +51,12 @@ import { SpotlightBanner } from './components/SpotlightBanner';
 import { FilterToolbar } from './components/FilterToolbar';
 import { CatalogTable } from './components/CatalogTable';
 import { CatalogGrid } from './components/CatalogGrid';
-import { DetailDrawer } from './components/DetailDrawer';
+import { DetailDrawer, type DetailDrawerTab } from './components/DetailDrawer';
 import { WatchlistView } from './components/WatchlistView';
 import { InsightsView } from './components/InsightsView';
 import { PickNextModal } from './components/PickNextModal';
 import { AccountModal } from './components/AccountModal';
+import { useScrollChrome } from './hooks/useScrollChrome';
 
 const DEFAULT_FILTERS: FilterOptions = {
   query: '',
@@ -96,15 +98,33 @@ export default function App() {
 
   const [filters, setFilters] = useState<FilterOptions>(DEFAULT_FILTERS);
   const [viewMode, setViewMode] = useState<ViewMode>('table');
+  const [spotlightCollapsed, setSpotlightCollapsed] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [showAll, setShowAll] = useState<boolean>(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [detailInitialTab, setDetailInitialTab] = useState<DetailDrawerTab>('overview');
   const [pickNextOpen, setPickNextOpen] = useState<boolean>(false);
   const [accountModalOpen, setAccountModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const isAuthenticated = Boolean(authReady && user);
   const trackerState = isAuthenticated ? cloudState : localState;
+  const hasOverlayOpen = Boolean(selectedItemId || pickNextOpen || accountModalOpen);
+
+  const { chromeVisible, showBackToTop, revealChrome } = useScrollChrome({
+    forceVisible: hasOverlayOpen,
+    resetKey: activeTab,
+  });
+
+  const scrollToTopSmooth = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    revealChrome();
+  };
+
+  const openDetail = (item: MediaItem, tab: DetailDrawerTab = 'overview') => {
+    setDetailInitialTab(tab);
+    setSelectedItemId(item.id);
+  };
 
   useEffect(() => {
     try {
@@ -371,13 +391,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0D0E11] text-[#F3F2EE] flex flex-col">
+    <div className="min-h-[100dvh] bg-[#0D0E11] text-[#F3F2EE] flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
       <Header
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         onOpenPickNext={() => setPickNextOpen(true)}
         onOpenAccount={() => setAccountModalOpen(true)}
         isAuthenticated={isAuthenticated}
+        chromeVisible={chromeVisible}
+        onRevealChrome={revealChrome}
+        onScrollToTop={scrollToTopSmooth}
       />
 
       {cloudError && (
@@ -389,9 +412,9 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 sm:py-10 lg:py-12">
         {(activeTab === 'movies' || activeTab === 'shows') && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-8">
             <ProgressStrip
               mediaType={activeTab === 'shows' ? 'tv' : 'movie'}
               summary={currentSummary}
@@ -401,49 +424,53 @@ export default function App() {
               <SpotlightBanner
                 item={spotlightItem}
                 entry={getEntry(trackerState, spotlightItem.id)}
+                collapsed={spotlightCollapsed}
+                onToggleCollapsed={() => setSpotlightCollapsed((prev) => !prev)}
                 onToggleWatched={handleToggleWatched}
                 onToggleWatchlist={handleToggleWatchlist}
-                onOpenDetail={(item) => setSelectedItemId(item.id)}
+                onOpenDetail={(item) => openDetail(item, 'overview')}
               />
             )}
 
-            <FilterToolbar
-              filters={filters}
-              genres={currentGenres}
-              decades={currentDecades}
-              viewMode={viewMode}
-              resultCount={filteredItems.length}
-              totalCount={currentCatalog.length}
-              onChangeFilters={handleChangeFilters}
-              onResetFilters={handleResetFilters}
-              onChangeViewMode={setViewMode}
-            />
+            <div className="space-y-4 sm:space-y-5 pt-1">
+              <FilterToolbar
+                filters={filters}
+                genres={currentGenres}
+                decades={currentDecades}
+                viewMode={viewMode}
+                resultCount={filteredItems.length}
+                totalCount={currentCatalog.length}
+                onChangeFilters={handleChangeFilters}
+                onResetFilters={handleResetFilters}
+                onChangeViewMode={setViewMode}
+              />
 
-            {viewMode === 'table' ? (
-              <CatalogTable
-                items={visibleItems}
-                trackerState={trackerState}
-                onToggleWatched={handleToggleWatched}
-                onToggleWatchlist={handleToggleWatchlist}
-                onOpenDetail={(item) => setSelectedItemId(item.id)}
-                onResetFilters={handleResetFilters}
-              />
-            ) : (
-              <CatalogGrid
-                items={visibleItems}
-                trackerState={trackerState}
-                onToggleWatched={handleToggleWatched}
-                onToggleWatchlist={handleToggleWatchlist}
-                onOpenDetail={(item) => setSelectedItemId(item.id)}
-                onResetFilters={handleResetFilters}
-              />
-            )}
+              {viewMode === 'table' ? (
+                <CatalogTable
+                  items={visibleItems}
+                  trackerState={trackerState}
+                  onToggleWatched={handleToggleWatched}
+                  onToggleWatchlist={handleToggleWatchlist}
+                  onOpenDetail={openDetail}
+                  onResetFilters={handleResetFilters}
+                />
+              ) : (
+                <CatalogGrid
+                  items={visibleItems}
+                  trackerState={trackerState}
+                  onToggleWatched={handleToggleWatched}
+                  onToggleWatchlist={handleToggleWatchlist}
+                  onOpenDetail={openDetail}
+                  onResetFilters={handleResetFilters}
+                />
+              )}
+            </div>
 
             {/* Rank-band pagination bar */}
             {filteredItems.length > PAGE_SIZE && (
               <nav
                 aria-label="Catalog pagination"
-                className="flex flex-wrap items-center justify-between gap-3 pt-2"
+                className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#1E212B]"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   {Array.from({ length: totalPages }, (_, idx) => {
@@ -459,12 +486,12 @@ export default function App() {
                         onClick={() => {
                           setShowAll(false);
                           setPage(p);
-                          window.scrollTo({ top: 280, behavior: 'smooth' });
+                          window.scrollTo({ top: 200, behavior: 'smooth' });
                         }}
-                        className={`px-3 py-1.5 font-mono text-xs rounded-md border transition-colors tabular-nums cursor-pointer ${
+                        className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 font-mono text-xs rounded-md border transition-colors tabular-nums cursor-pointer ${
                           isCurrent
                             ? 'bg-[#EAB308] text-[#0D0E11] border-[#EAB308] font-semibold'
-                            : 'bg-[#14161B] text-[#B7B9C2] border-[#262A34] hover:border-[#444A5B] hover:text-white'
+                            : 'bg-transparent text-[#9A9CA6] border-[#22252F] hover:border-[#444A5B] hover:text-white'
                         }`}
                       >
                         {rangeStart}–{rangeEnd}
@@ -476,7 +503,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowAll((prev) => !prev)}
-                  className="px-3 py-1.5 text-xs font-medium text-[#B7B9C2] hover:text-[#F5C518] border border-[#262A34] bg-[#14161B] rounded-md transition-colors cursor-pointer"
+                  className="min-h-[40px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium text-[#9A9CA6] hover:text-[#F5C518] border border-[#22252F] rounded-md transition-colors cursor-pointer"
                 >
                   {showAll ? 'Show 50 per page' : `Show all ${filteredItems.length}`}
                 </button>
@@ -491,7 +518,7 @@ export default function App() {
             trackerState={trackerState}
             onToggleWatched={handleToggleWatched}
             onToggleWatchlist={handleToggleWatchlist}
-            onOpenDetail={(item) => setSelectedItemId(item.id)}
+            onOpenDetail={openDetail}
             onBrowseCatalog={() => handleSelectTab('movies')}
           />
         )}
@@ -503,16 +530,16 @@ export default function App() {
             isAuthenticated={isAuthenticated}
             userEmail={user?.email ?? null}
             onOpenAccount={() => setAccountModalOpen(true)}
-            onOpenDetail={(item) => setSelectedItemId(item.id)}
+            onOpenDetail={openDetail}
             onImportState={handleImportState}
             onClearAll={handleClearAll}
           />
         )}
       </main>
 
-      <footer className="mt-12 border-t border-[#1E212A] py-6">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#7C808E]">
-          <p className="font-serif text-sm text-[#B7B9C2]">Canon 250</p>
+      <footer className="mt-12 sm:mt-16 border-t border-[#1A1D26] py-6 sm:py-7">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6F7382]">
+          <p className="font-serif text-sm text-[#9A9CA6]">Canon 250</p>
           <p className="font-mono tabular-nums">
             {isAuthenticated
               ? '250 Top Movies · 250 Top TV Shows · Cloud sync active'
@@ -525,6 +552,7 @@ export default function App() {
         <DetailDrawer
           item={selectedItem}
           entry={getEntry(trackerState, selectedItem.id)}
+          initialTab={detailInitialTab}
           onClose={() => setSelectedItemId(null)}
           onToggleWatched={handleToggleWatched}
           onToggleWatchlist={handleToggleWatchlist}
@@ -542,7 +570,7 @@ export default function App() {
           onClose={() => setPickNextOpen(false)}
           onToggleWatched={handleToggleWatched}
           onToggleWatchlist={handleToggleWatchlist}
-          onOpenDetail={(item) => setSelectedItemId(item.id)}
+          onOpenDetail={openDetail}
         />
       )}
 
@@ -558,12 +586,32 @@ export default function App() {
         />
       )}
 
-      {/* Subtle accessible toast feedback */}
+      {/* Mobile thumb-reachable Back to Top affordance: appears only on upward scroll deep in lists */}
+      <button
+        type="button"
+        onClick={scrollToTopSmooth}
+        aria-label="Back to top"
+        tabIndex={showBackToTop ? 0 : -1}
+        aria-hidden={!showBackToTop}
+        className={`md:hidden fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 w-11 h-11 inline-flex items-center justify-center rounded-full bg-[#161922]/95 backdrop-blur-md border border-[#2C3140] text-[#F3F2EE] shadow-lg active:scale-95 transition-[transform,opacity] duration-200 ease-out cursor-pointer ${
+          showBackToTop
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-3 opacity-0 pointer-events-none'
+        }`}
+      >
+        <ArrowUp className="w-4 h-4" aria-hidden="true" />
+      </button>
+
+      {/* Accessible toast feedback dynamically aligned with mobile bottom bar visibility */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 text-xs font-medium bg-[#181B22] text-[#F3F2EE] border border-[#343948] rounded-md shadow-lg"
+          className={`fixed inset-x-4 sm:inset-x-auto sm:right-6 md:bottom-6 z-50 px-4 py-2.5 text-xs font-medium text-center sm:text-left bg-[#181B22] text-[#F3F2EE] border border-[#343948] rounded-md shadow-lg transition-[bottom] duration-200 ease-out ${
+            chromeVisible
+              ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
+              : 'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'
+          }`}
         >
           {toastMessage}
         </div>

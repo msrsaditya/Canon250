@@ -1,12 +1,16 @@
+import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { MediaItem } from '../types/media';
-import { formatRank } from '../utils/trackerLogic';
+import { formatRank, formatYearSpan } from '../utils/trackerLogic';
+import { getMediaImages } from '../utils/imageTable';
 
 interface PosterThumbProps {
   item: MediaItem;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'spotlight';
+  watched?: boolean;
 }
 
-// Curated Criterion-archive tonal palettes keyed by primary genre
+// Curated fallback palettes used only if an external poster URL fails to load
 const GENRE_PALETTES: Record<string, { bg: string; accent: string; line: string }> = {
   Drama: { bg: 'from-[#221D1A] via-[#171514] to-[#0F0F12]', accent: '#D6A962', line: '#3A312A' },
   Crime: { bg: 'from-[#23191B] via-[#161316] to-[#0E0E12]', accent: '#D98C6C', line: '#3C2A2D' },
@@ -29,22 +33,46 @@ function getMonogram(title: string): string {
   return `${words[0][0] ?? ''}${words[1][0] ?? ''}`.toUpperCase();
 }
 
-export function PosterThumb({ item, size = 'sm' }: PosterThumbProps) {
+export function PosterThumb({ item, size = 'sm', watched = false }: PosterThumbProps) {
+  const { posterUrl } = getMediaImages(item.imdbId);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [item.imdbId, posterUrl]);
+
   const primaryGenre = item.genres[0] ?? 'Drama';
   const palette = GENRE_PALETTES[primaryGenre] ?? GENRE_PALETTES.Drama;
   const monogram = getMonogram(item.title);
+  const hasPoster = Boolean(posterUrl) && !imgError;
 
   if (size === 'sm') {
+    if (hasPoster) {
+      return (
+        <div className="relative w-11 h-16 sm:w-10 sm:h-14 rounded-[4px] bg-[#14161B] border border-[#262A35] shrink-0 overflow-hidden">
+          <img
+            src={posterUrl}
+            alt={`${item.title} poster`}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover object-top"
+          />
+        </div>
+      );
+    }
+
     return (
       <div
         aria-hidden="true"
-        className={`relative w-10 h-14 rounded-[4px] bg-gradient-to-br ${palette.bg} border border-[#2A2E39] flex flex-col justify-between p-1.5 shrink-0 overflow-hidden select-none`}
+        className={`relative w-11 h-16 sm:w-10 sm:h-14 rounded-[4px] bg-gradient-to-br ${palette.bg} border border-[#262A35] flex flex-col justify-between p-1.5 shrink-0 overflow-hidden select-none`}
       >
         <span
-          className="font-mono text-[8px] leading-none tracking-tight opacity-85 tabular-nums"
+          className="font-mono text-[9px] leading-none tracking-tight opacity-85 tabular-nums"
           style={{ color: palette.accent }}
         >
-          {String(item.rank).padStart(3, '0')}
+          {formatRank(item.rank)}
         </span>
         <span className="font-serif text-xs font-semibold leading-none text-[#F3F2EE]/90 tracking-tight">
           {monogram}
@@ -55,23 +83,56 @@ export function PosterThumb({ item, size = 'sm' }: PosterThumbProps) {
   }
 
   if (size === 'md') {
+    if (hasPoster) {
+      return (
+        <div
+          className={`relative w-full aspect-[2/3] rounded-md bg-[#111318] border overflow-hidden transition-colors ${
+            watched
+              ? 'border-[#2B593D] ring-1 ring-[#2B593D]/40'
+              : 'border-[#232631] group-hover:border-[#3A3F50]'
+          }`}
+        >
+          <img
+            src={posterUrl}
+            alt={`${item.title} poster`}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover object-top transition-transform duration-200 ease-out group-hover:scale-[1.025]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0D0E11]/80 via-[#0D0E11]/30 to-transparent pointer-events-none"
+          />
+          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#0D0E11]/85 border border-[#2A2E39]/90 font-mono text-[11px] font-semibold text-[#F5C518] tabular-nums">
+            {formatRank(item.rank)}
+          </span>
+          {watched && (
+            <span
+              aria-label="Watched"
+              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#172E20]/95 border border-[#2F6143] text-[#86EFAC] flex items-center justify-center"
+            >
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div
         aria-hidden="true"
-        className={`relative w-full aspect-[5/4] rounded-md bg-gradient-to-br ${palette.bg} border border-[#262A34] flex flex-col justify-between p-4 overflow-hidden select-none`}
+        className={`relative w-full aspect-[2/3] rounded-md bg-gradient-to-br ${palette.bg} border border-[#262A34] flex flex-col justify-between p-4 overflow-hidden select-none`}
       >
-        {/* Subtle radial atmospheric studio highlight */}
         <div
           className="absolute -top-10 -right-10 w-36 h-36 rounded-full blur-2xl opacity-15 pointer-events-none"
           style={{ backgroundColor: palette.accent }}
         />
-
-        {/* Subtle archival frame line */}
         <div
           className="absolute inset-2 border pointer-events-none opacity-45"
           style={{ borderColor: palette.line }}
         />
-
         <div className="relative flex items-center justify-between">
           <span
             className="font-mono text-xs font-semibold tracking-tight tabular-nums"
@@ -80,22 +141,20 @@ export function PosterThumb({ item, size = 'sm' }: PosterThumbProps) {
             {formatRank(item.rank)}
           </span>
           <span className="font-mono text-[11px] text-[#A4A7B3] tabular-nums">
-            {item.year}
+            {formatYearSpan(item)}
           </span>
         </div>
-
         <div className="relative my-auto py-1">
           <p className="text-[11px] text-[#9A9CA6] mb-1 truncate">
-            {primaryGenre}
+            {item.showType ? `${item.showType} · ${primaryGenre}` : primaryGenre}
           </p>
           <p className="font-serif text-lg leading-snug font-medium text-[#F3F2EE] line-clamp-2">
             {item.title}
           </p>
         </div>
-
         <div className="relative flex items-center justify-between pt-2 border-t border-white/10">
           <span className="text-[11px] text-[#A4A7B3] truncate pr-2">
-            {item.creator.split('·')[0].trim()}
+            {item.directors[0] ?? item.creator}
           </span>
           <span
             className="font-mono text-xs font-semibold tabular-nums shrink-0"
@@ -108,10 +167,33 @@ export function PosterThumb({ item, size = 'sm' }: PosterThumbProps) {
     );
   }
 
+  const sizeClass =
+    size === 'spotlight'
+      ? 'w-16 h-24 sm:w-24 sm:h-36'
+      : 'w-20 h-[120px] sm:w-24 sm:h-36';
+
+  if (hasPoster) {
+    return (
+      <div
+        className={`relative ${sizeClass} rounded-md bg-[#111318] border border-[#2C303D] shrink-0 overflow-hidden shadow-lg`}
+      >
+        <img
+          src={posterUrl}
+          alt={`${item.title} poster`}
+          referrerPolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+          onError={() => setImgError(true)}
+          className="w-full h-full object-cover object-top"
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       aria-hidden="true"
-      className={`relative w-24 h-36 rounded-md bg-gradient-to-br ${palette.bg} border border-[#2C303D] flex flex-col justify-between p-3 shrink-0 overflow-hidden select-none`}
+      className={`relative ${sizeClass} rounded-md bg-gradient-to-br ${palette.bg} border border-[#2C303D] flex flex-col justify-between p-2.5 sm:p-3 shrink-0 overflow-hidden select-none`}
     >
       <div className="flex items-center justify-between">
         <span
@@ -121,11 +203,11 @@ export function PosterThumb({ item, size = 'sm' }: PosterThumbProps) {
           {formatRank(item.rank)}
         </span>
       </div>
-      <div className="font-serif text-2xl font-semibold text-[#F3F2EE]/90 tracking-tight">
+      <div className="font-serif text-xl sm:text-2xl font-semibold text-[#F3F2EE]/90 tracking-tight">
         {monogram}
       </div>
       <div className="font-mono text-[10px] text-[#9A9CA6] tabular-nums">
-        {item.year}
+        {formatYearSpan(item)}
       </div>
     </div>
   );

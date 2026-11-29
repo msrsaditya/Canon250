@@ -35,6 +35,8 @@ export function todayDateString(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export const MAX_EPISODES_WATCHED = 2000;
+
 export function toggleWatched(
   state: TrackerState,
   item: MediaItem,
@@ -49,12 +51,7 @@ export function toggleWatched(
     watchlist: nextWatched ? false : prev.watchlist,
     watchedDate: nextWatched ? prev.watchedDate ?? todayDateString(now) : prev.watchedDate,
     rewatchCount: nextWatched ? Math.max(1, prev.rewatchCount) : prev.rewatchCount,
-    episodesWatched:
-      item.type === 'tv' && item.episodes
-        ? nextWatched
-          ? item.episodes
-          : Math.min(prev.episodesWatched, Math.max(0, item.episodes - 1))
-        : prev.episodesWatched,
+    episodesWatched: prev.episodesWatched,
     updatedAt: now.toISOString(),
   };
 
@@ -125,30 +122,14 @@ export function updateEntryDetails(
   now = new Date(),
 ): TrackerState {
   const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
-  let nextEpisodes =
-    patch.episodesWatched !== undefined ? Math.max(0, patch.episodesWatched) : prev.episodesWatched;
-  if (item.type === 'tv' && item.episodes !== undefined) {
-    nextEpisodes = Math.min(item.episodes, nextEpisodes);
-  }
+  const nextEpisodes =
+    patch.episodesWatched !== undefined
+      ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.round(patch.episodesWatched)))
+      : prev.episodesWatched;
 
-  let nextWatched = patch.watched !== undefined ? patch.watched : prev.watched;
-  let nextWatchlist = patch.watchlist !== undefined ? patch.watchlist : prev.watchlist;
-  let nextWatchedDate = patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
-
-  // Completing the final episode of a TV series marks it watched automatically
-  if (
-    item.type === 'tv' &&
-    item.episodes !== undefined &&
-    patch.episodesWatched !== undefined &&
-    nextEpisodes >= item.episodes &&
-    !nextWatched
-  ) {
-    nextWatched = true;
-    nextWatchlist = false;
-    if (!nextWatchedDate) {
-      nextWatchedDate = todayDateString(now);
-    }
-  }
+  const nextWatched = patch.watched !== undefined ? patch.watched : prev.watched;
+  const nextWatchlist = patch.watchlist !== undefined ? patch.watchlist : prev.watchlist;
+  const nextWatchedDate = patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
 
   const nextRewatch =
     patch.rewatchCount !== undefined ? Math.max(0, Math.min(99, patch.rewatchCount)) : prev.rewatchCount;
@@ -200,11 +181,29 @@ export function filterAndSortItems(
     if (normalizedQuery) {
       const rankStr = `#${item.rank}`;
       const matchTitle = item.title.toLowerCase().includes(normalizedQuery);
+      const matchOriginalTitle = item.originalTitle.toLowerCase().includes(normalizedQuery);
       const matchCreator = item.creator.toLowerCase().includes(normalizedQuery);
-      const matchYear = String(item.year).includes(normalizedQuery);
+      const matchWriters = item.writers.some((w) => w.toLowerCase().includes(normalizedQuery));
+      const matchStars = item.stars.some((s) => s.toLowerCase().includes(normalizedQuery));
+      const matchYears = item.years.toLowerCase().includes(normalizedQuery);
       const matchGenre = item.genres.some((g) => g.toLowerCase().includes(normalizedQuery));
+      const matchCountry = item.countries.some((c) => c.toLowerCase().includes(normalizedQuery));
+      const matchLanguage = item.languages.some((l) => l.toLowerCase().includes(normalizedQuery));
+      const matchImdbId = item.imdbId.toLowerCase() === normalizedQuery;
       const matchRank = rankStr === normalizedQuery || String(item.rank) === normalizedQuery;
-      if (!matchTitle && !matchCreator && !matchYear && !matchGenre && !matchRank) {
+      if (
+        !matchTitle &&
+        !matchOriginalTitle &&
+        !matchCreator &&
+        !matchWriters &&
+        !matchStars &&
+        !matchYears &&
+        !matchGenre &&
+        !matchCountry &&
+        !matchLanguage &&
+        !matchImdbId &&
+        !matchRank
+      ) {
         return false;
       }
     }
@@ -225,8 +224,8 @@ export function filterAndSortItems(
       case 'title-asc':
         return a.title.localeCompare(b.title);
       case 'runtime-asc': {
-        const aMins = a.type === 'tv' ? a.runtimeMins * (a.episodes ?? 1) : a.runtimeMins;
-        const bMins = b.type === 'tv' ? b.runtimeMins * (b.episodes ?? 1) : b.runtimeMins;
+        const aMins = a.runtimeMins ?? Number.POSITIVE_INFINITY;
+        const bMins = b.runtimeMins ?? Number.POSITIVE_INFINITY;
         return aMins - bMins || a.rank - b.rank;
       }
       case 'my-rating-desc': {
@@ -251,16 +250,18 @@ export function computeListSummary(items: MediaItem[], state: TrackerState): Lis
 
   for (const item of items) {
     const entry = state.entries[item.id];
+    const unitMins = item.runtimeMins ?? 0;
+
     if (entry?.watched) {
       watched += 1;
       if (item.type === 'movie') {
-        totalMinutesWatched += item.runtimeMins;
+        totalMinutesWatched += unitMins;
       } else {
-        const eps = entry.episodesWatched > 0 ? entry.episodesWatched : item.episodes ?? 1;
-        totalMinutesWatched += eps * item.runtimeMins;
+        const eps = entry.episodesWatched > 0 ? entry.episodesWatched : 1;
+        totalMinutesWatched += eps * unitMins;
       }
     } else if (item.type === 'tv' && entry && entry.episodesWatched > 0) {
-      totalMinutesWatched += entry.episodesWatched * item.runtimeMins;
+      totalMinutesWatched += entry.episodesWatched * unitMins;
     }
 
     if (entry?.watchlist) {
@@ -398,13 +399,9 @@ export function pickNextCandidates(
     if (criteria.type !== 'either' && item.type !== criteria.type) return false;
     if (criteria.genre !== 'all' && !item.genres.includes(criteria.genre)) return false;
     if (criteria.decade !== 'all' && String(item.decade) !== criteria.decade) return false;
-    if (criteria.maxRuntimeMins !== null && item.type === 'movie' && item.runtimeMins > criteria.maxRuntimeMins) {
-      return false;
-    }
     if (
       criteria.maxRuntimeMins !== null &&
-      item.type === 'tv' &&
-      item.runtimeMins > criteria.maxRuntimeMins
+      (item.runtimeMins === null || item.runtimeMins > criteria.maxRuntimeMins)
     ) {
       return false;
     }
@@ -471,7 +468,7 @@ export function parseImportedTrackerState(rawJson: string): {
             : 0,
         episodesWatched:
           typeof e.episodesWatched === 'number' && Number.isFinite(e.episodesWatched)
-            ? Math.max(0, Math.round(e.episodesWatched))
+            ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.round(e.episodesWatched)))
             : 0,
         notes: typeof e.notes === 'string' ? e.notes.slice(0, 2000) : '',
         updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
@@ -491,15 +488,26 @@ export function parseImportedTrackerState(rawJson: string): {
 }
 
 export function formatRank(rank: number): string {
-  return `#${String(rank).padStart(3, '0')}`;
+  return `#${rank}`;
 }
 
-export function formatRuntime(mins: number): string {
+export function formatRuntime(mins: number | null): string {
+  if (mins === null) return '—';
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   if (h === 0) return `${m}m`;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
+}
+
+export function formatItemRuntime(item: MediaItem): string {
+  if (item.runtimeMins === null) return '—';
+  if (item.type === 'movie') return formatRuntime(item.runtimeMins);
+  return `${item.runtimeMins}m/ep`;
+}
+
+export function formatVotes(votes: number): string {
+  return votes.toLocaleString('en-US');
 }
 
 export function formatTotalHours(totalMins: number): string {
@@ -511,8 +519,5 @@ export function formatTotalHours(totalMins: number): string {
 }
 
 export function formatYearSpan(item: MediaItem): string {
-  if (item.type === 'movie') return String(item.year);
-  if (item.endYear === undefined) return `${item.year}–`;
-  if (item.endYear === item.year) return String(item.year);
-  return `${item.year}–${item.endYear}`;
+  return item.years;
 }
