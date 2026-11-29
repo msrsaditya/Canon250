@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "gen-lang-client-0421680163"
-  }
+  },
+  "targets": {
+    "gen-lang-client-0421680163": {
+      "hosting": {
+        "main-site": [
+          "top250"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }
