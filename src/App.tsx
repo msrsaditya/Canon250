@@ -113,6 +113,7 @@ export default function App() {
     entries: {},
   });
   const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
+  const [cloudReady, setCloudReady] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [importingLocal, setImportingLocal] = useState<boolean>(false);
   const cloudEntryIdsRef = useRef<Set<string>>(new Set());
@@ -183,6 +184,7 @@ export default function App() {
       cloudEntryIdsRef.current = new Set();
       setCloudState({ version: 1, entries: {} });
       setCloudSyncing(false);
+      setCloudReady(false);
       setCloudError(null);
       return;
     }
@@ -191,6 +193,7 @@ export default function App() {
     let unsubscribe: (() => void) | null = null;
 
     setCloudSyncing(true);
+    setCloudReady(false);
     setCloudError(null);
 
     void (async () => {
@@ -205,6 +208,7 @@ export default function App() {
             cloudEntryIdsRef.current = cloudIds;
             setCloudState(nextState);
             setCloudSyncing(false);
+            setCloudReady(true);
             setCloudError(null);
           },
           (err) => {
@@ -283,8 +287,11 @@ export default function App() {
   );
 
   const insights = useMemo(
-    () => computeInsights(TOP_250_MOVIES, TOP_250_SHOWS, trackerState),
-    [trackerState],
+    () =>
+      activeTab === 'insights'
+        ? computeInsights(TOP_250_MOVIES, TOP_250_SHOWS, trackerState)
+        : null,
+    [activeTab, trackerState],
   );
 
   const selectedItem = useMemo(
@@ -325,8 +332,12 @@ export default function App() {
   );
 
   const applyEntryMutation = useCallback(
-    (mediaId: string, mutate: (prev: TrackerState) => TrackerState) => {
+    (mediaId: string, mutate: (prev: TrackerState) => TrackerState): boolean => {
       if (isAuthenticated && user) {
+        if (!cloudReady) {
+          showToast('Syncing your cloud archive… please wait a moment.');
+          return false;
+        }
         const previousEntry = cloudStateRef.current.entries[mediaId];
         const next = mutate(cloudStateRef.current);
         cloudStateRef.current = next;
@@ -335,11 +346,13 @@ export default function App() {
         if (updatedEntry) {
           persistSingleEntry(mediaId, updatedEntry, previousEntry);
         }
+        return true;
       } else {
         setLocalState((prev) => mutate(prev));
+        return true;
       }
     },
-    [isAuthenticated, persistSingleEntry, user],
+    [cloudReady, isAuthenticated, persistSingleEntry, showToast, user],
   );
 
   const handleSelectTab = useCallback((tab: ActiveTab) => {
@@ -363,20 +376,22 @@ export default function App() {
   const handleToggleWatched = useCallback(
     (item: MediaItem) => {
       const wasWatched = Boolean(trackerStateRef.current.entries[item.id]?.watched);
-      applyEntryMutation(item.id, (prev) => toggleWatched(prev, item));
-      showToast(
-        wasWatched
-          ? `Removed "${item.title}" from watched`
-          : `Marked "${item.title}" as watched`,
-      );
+      if (applyEntryMutation(item.id, (prev) => toggleWatched(prev, item))) {
+        showToast(
+          wasWatched
+            ? `Removed "${item.title}" from watched`
+            : `Marked "${item.title}" as watched`,
+        );
+      }
     },
     [applyEntryMutation, showToast],
   );
 
   const handleLogRewatch = useCallback(
     (item: MediaItem) => {
-      applyEntryMutation(item.id, (prev) => logRewatch(prev, item));
-      showToast(`Logged rewatch for "${item.title}"`);
+      if (applyEntryMutation(item.id, (prev) => logRewatch(prev, item))) {
+        showToast(`Logged rewatch for "${item.title}"`);
+      }
     },
     [applyEntryMutation, showToast],
   );
@@ -384,12 +399,13 @@ export default function App() {
   const handleToggleWatchlist = useCallback(
     (item: MediaItem) => {
       const wasQueued = Boolean(trackerStateRef.current.entries[item.id]?.watchlist);
-      applyEntryMutation(item.id, (prev) => toggleWatchlist(prev, item));
-      showToast(
-        wasQueued
-          ? `Removed "${item.title}" from watchlist`
-          : `Added "${item.title}" to watchlist`,
-      );
+      if (applyEntryMutation(item.id, (prev) => toggleWatchlist(prev, item))) {
+        showToast(
+          wasQueued
+            ? `Removed "${item.title}" from watchlist`
+            : `Added "${item.title}" to watchlist`,
+        );
+      }
     },
     [applyEntryMutation, showToast],
   );
@@ -414,61 +430,73 @@ export default function App() {
   );
 
   const handleImportState = useCallback(
-    (next: TrackerState) => {
+    async (next: TrackerState): Promise<boolean> => {
       if (isAuthenticated && user) {
+        if (!cloudReady) {
+          showToast('Syncing your cloud archive… please wait a moment.');
+          return false;
+        }
         const previousCloudState = cloudStateRef.current;
         cloudStateRef.current = next;
         setCloudState(next);
-        void replaceCloudEntries(
-          user.uid,
-          next.entries,
-          cloudEntryIdsRef.current,
-        )
-          .then((count) => {
-            setCloudError(null);
-            showToast(
-              `Synced ${count} ${count === 1 ? 'title' : 'titles'} from backup to cloud`,
-            );
-          })
-          .catch((err) => {
-            cloudStateRef.current = previousCloudState;
-            setCloudState(previousCloudState);
-            setCloudError(getFriendlyErrorMessage(err));
-            showToast('Failed to sync imported backup.');
-          });
+        try {
+          const count = await replaceCloudEntries(
+            user.uid,
+            next.entries,
+            cloudEntryIdsRef.current,
+          );
+          setCloudError(null);
+          showToast(
+            `Synced ${count} ${count === 1 ? 'title' : 'titles'} from backup to cloud`,
+          );
+          return true;
+        } catch (err) {
+          cloudStateRef.current = previousCloudState;
+          setCloudState(previousCloudState);
+          setCloudError(getFriendlyErrorMessage(err));
+          showToast('Failed to sync imported backup.');
+          return false;
+        }
       } else {
         setLocalState(next);
         showToast('Imported local archive');
+        return true;
       }
     },
-    [isAuthenticated, showToast, user],
+    [cloudReady, isAuthenticated, showToast, user],
   );
 
-  const handleClearAll = useCallback(() => {
+  const handleClearAll = useCallback(async (): Promise<boolean> => {
     if (isAuthenticated && user) {
+      if (!cloudReady) {
+        showToast('Syncing your cloud archive… please wait a moment.');
+        return false;
+      }
       const previousCloudState = cloudStateRef.current;
       const empty = createEmptyTrackerState();
       cloudStateRef.current = empty;
       setCloudState(empty);
-      void clearAllCloudEntries(user.uid, cloudEntryIdsRef.current)
-        .then(() => {
-          setCloudError(null);
-          showToast('Cleared all cloud progress');
-        })
-        .catch((err) => {
-          cloudStateRef.current = previousCloudState;
-          setCloudState(previousCloudState);
-          setCloudError(getFriendlyErrorMessage(err));
-          showToast('Could not clear cloud progress.');
-        });
+      try {
+        await clearAllCloudEntries(user.uid, cloudEntryIdsRef.current);
+        setCloudError(null);
+        showToast('Cleared all cloud progress');
+        return true;
+      } catch (err) {
+        cloudStateRef.current = previousCloudState;
+        setCloudState(previousCloudState);
+        setCloudError(getFriendlyErrorMessage(err));
+        showToast('Could not clear cloud progress.');
+        return false;
+      }
     } else {
       setLocalState(createEmptyTrackerState());
       showToast('Cleared local progress');
+      return true;
     }
-  }, [isAuthenticated, showToast, user]);
+  }, [cloudReady, isAuthenticated, showToast, user]);
 
   const handleSyncLocalToCloud = useCallback(async () => {
-    if (!user) return;
+    if (!user || !cloudReady) return;
     setImportingLocal(true);
     try {
       const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(
@@ -502,7 +530,7 @@ export default function App() {
     } finally {
       setImportingLocal(false);
     }
-  }, [localState, showToast, user]);
+  }, [cloudReady, localState, showToast, user]);
 
   return (
     <div className="min-h-[100dvh] bg-[#0D0E11] text-[#F3F2EE] flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
@@ -516,6 +544,16 @@ export default function App() {
         onRevealChrome={revealChrome}
         onScrollToTop={scrollToTopSmooth}
       />
+
+      {isAuthenticated && !cloudReady && !cloudError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-[#151821] border-b border-[#232735] px-4 py-2 text-center text-xs text-[#B7B9C2]"
+        >
+          Syncing your cloud archive…
+        </div>
+      )}
 
       {cloudError && (
         <div
@@ -641,11 +679,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'insights' && (
+        {activeTab === 'insights' && insights && (
           <InsightsView
             insights={insights}
             trackerState={trackerState}
             isAuthenticated={isAuthenticated}
+            cloudReady={cloudReady}
             userEmail={user?.email ?? null}
             onOpenAccount={() => setAccountModalOpen(true)}
             onOpenDetail={openDetail}
@@ -696,6 +735,7 @@ export default function App() {
         <AccountModal
           onClose={() => setAccountModalOpen(false)}
           cloudSyncing={cloudSyncing}
+          cloudReady={cloudReady}
           cloudError={cloudError}
           syncedEntryCount={syncedEntryCount}
           localActivityCount={localActivityCount}
@@ -720,15 +760,17 @@ export default function App() {
         <ArrowUp className="w-4 h-4" aria-hidden="true" />
       </button>
 
-      {/* Accessible toast feedback dynamically aligned with mobile bottom bar visibility */}
+      {/* Accessible toast feedback dynamically aligned with mobile bottom bar and Back-to-Top button */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
           className={`fixed inset-x-4 sm:inset-x-auto sm:right-6 md:bottom-6 z-50 px-4 py-2.5 text-xs font-medium text-center sm:text-left bg-[#181B22] text-[#F3F2EE] border border-[#343948] rounded-md shadow-lg transition-[bottom] duration-200 ease-out ${
-            chromeVisible
-              ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
-              : 'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'
+            chromeVisible && showBackToTop
+              ? 'bottom-[calc(8rem+env(safe-area-inset-bottom,0px))]'
+              : chromeVisible
+                ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]'
+                : 'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]'
           }`}
         >
           {toastMessage}

@@ -3,7 +3,7 @@ import type { MediaItem } from '../types/media';
 // Generated verbatim from the authoritative IMDb Top 250 TV Shows CSV.
 export const TOP_250_SHOWS: MediaItem[] = [
   {
-    "id": "tv-001",
+    "id": "tt0903747",
     "type": "tv",
     "rank": 1,
     "title": "Breaking Bad",
@@ -67,7 +67,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing and selling methamphetamine with a former student to secure his family's future."
   },
   {
-    "id": "tv-002",
+    "id": "tt5491994",
     "type": "tv",
     "rank": 2,
     "title": "Planet Earth II",
@@ -121,7 +121,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "David Attenborough presents a spectacular journey through Earth's habitats, revealing how animals adapt and survive on islands, mountains, jungles, deserts, grasslands and cities."
   },
   {
-    "id": "tv-003",
+    "id": "tt0795176",
     "type": "tv",
     "rank": 3,
     "title": "Planet Earth",
@@ -172,7 +172,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An epic nature documentary series exploring Earth's most spectacular habitats, revealing the wildlife, landscapes, and natural forces that shape life across the planet."
   },
   {
-    "id": "tv-004",
+    "id": "tt0185906",
     "type": "tv",
     "rank": 4,
     "title": "Band of Brothers",
@@ -240,7 +240,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The men of Easy Company, 506th Parachute Infantry Regiment, train for war and fight across Europe during World War II, forging bonds of brotherhood amid the brutal realities of combat."
   },
   {
-    "id": "tv-005",
+    "id": "tt7366338",
     "type": "tv",
     "rank": 5,
     "title": "Chernobyl",
@@ -288,7 +288,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In April 1986, the city of Chernobyl in the Soviet Union suffers one of the worst nuclear disasters in the history of mankind. Consequently, many heroes put their lives on the line in the following days, weeks and months."
   },
   {
-    "id": "tv-006",
+    "id": "tt0417299",
     "type": "tv",
     "rank": 6,
     "title": "Avatar: The Last Airbender",
@@ -354,7 +354,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After a century frozen in ice, young Avatar Aang journeys with friends to master the four elements and bring balance to a world at war with the Fire Nation."
   },
   {
-    "id": "tv-007",
+    "id": "tt0306414",
     "type": "tv",
     "rank": 7,
     "title": "The Wire",
@@ -420,7 +420,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Baltimore drug scene, as seen through the eyes of drug dealers and law enforcement."
   },
   {
-    "id": "tv-008",
+    "id": "tt0141842",
     "type": "tv",
     "rank": 8,
     "title": "The Sopranos",
@@ -484,7 +484,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "New Jersey mob boss Tony Soprano deals with personal and professional issues in his home and business life that affect his mental state, leading him to seek professional psychiatric counseling."
   },
   {
-    "id": "tv-009",
+    "id": "tt6769208",
     "type": "tv",
     "rank": 9,
     "title": "Blue Planet II",
@@ -532,7 +532,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "David Attenborough journeys through Earth's oceans, revealing extraordinary marine life, hidden habitats, and the changing forces shaping our blue planet."
   },
   {
-    "id": "tv-010",
+    "id": "tt2395695",
     "type": "tv",
     "rank": 10,
     "title": "Cosmos: A Spacetime Odyssey",
@@ -582,7 +582,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An exploration of our discovery of the laws of nature and coordinates in space and time."
   },
   {
-    "id": "tv-011",
+    "id": "tt0081846",
     "type": "tv",
     "rank": 11,
     "title": "Cosmos",
@@ -635,7 +635,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Astronomer Carl Sagan journeys across space and time, exploring the universe, the history of science, and humanity's place among the stars."
   },
   {
-    "id": "tv-012",
+    "id": "tt9253866",
     "type": "tv",
     "rank": 12,
     "title": "Our Planet",
@@ -687,7 +687,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Explores and unravels the mystery of how and why animals migrate, showing some of the most dramatic and compelling stories in the natural world through spectacular and innovative cinematography."
   },
   {
-    "id": "tv-013",
+    "id": "tt0944947",
     "type": "tv",
     "rank": 13,
     "title": "Game of Thrones",
@@ -750,7 +750,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Nine noble families vie for control of Westeros and the Iron Throne, while an ancient threat beyond The Wall begins to stir."
   },
   {
-    "id": "tv-014",
+    "id": "tt7678620",
     "type": "tv",
     "rank": 14,
     "title": "Bluey",
@@ -811,7 +811,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Bluey, a playful six-year-old Blue Heeler puppy, turns everyday family life with her parents and little sister Bingo into imaginative games and heartfelt adventures."
   },
   {
-    "id": "tv-015",
+    "id": "tt0071075",
     "type": "tv",
     "rank": 15,
     "title": "The World at War",
@@ -876,7 +876,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "26-part documentary series tracing World War II from the rise of Nazi Germany through the conflict's major campaigns and home fronts, using archival footage and firsthand interviews, narrated by Laurence Olivier."
   },
   {
-    "id": "tv-016",
+    "id": "tt2560140",
     "type": "tv",
     "rank": 16,
     "title": "Attack on Titan",
@@ -943,7 +943,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In a world where humanity shelters behind towering walls from man-eating Titans, a determined teen joins the elite Survey Corps to fight the giants and uncover the secrets of their origin."
   },
   {
-    "id": "tv-017",
+    "id": "tt1355642",
     "type": "tv",
     "rank": 17,
     "title": "Fullmetal Alchemist: Brotherhood",
@@ -1010,7 +1010,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Two brothers search for a Philosopher's Stone after an attempt to revive their deceased mother goes awry and leaves them in damaged physical forms."
   },
   {
-    "id": "tv-018",
+    "id": "tt1533395",
     "type": "tv",
     "rank": 18,
     "title": "Life",
@@ -1059,7 +1059,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A global nature documentary exploring the extraordinary strategies animals and plants use to survive, reproduce, and thrive across Earth's diverse habitats."
   },
   {
-    "id": "tv-019",
+    "id": "tt8420184",
     "type": "tv",
     "rank": 19,
     "title": "The Last Dance",
@@ -1103,7 +1103,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Led by Michael Jordan, the 1990s Chicago Bulls establish themselves as one of the most notable dynasties in sports history."
   },
   {
-    "id": "tv-020",
+    "id": "tt0052520",
     "type": "tv",
     "rank": 20,
     "title": "The Twilight Zone",
@@ -1169,7 +1169,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ordinary people face uncanny and impossible events in standalone tales of science fiction, fantasy, horror and suspense."
   },
   {
-    "id": "tv-021",
+    "id": "tt1877514",
     "type": "tv",
     "rank": 21,
     "title": "The Vietnam War",
@@ -1217,7 +1217,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A documentary series chronicling the Vietnam War through archival footage and firsthand accounts from soldiers, civilians, and leaders on all sides, tracing its origins, major events, and enduring impact on the United States and Vietnam."
   },
   {
-    "id": "tv-022",
+    "id": "tt2861424",
     "type": "tv",
     "rank": 22,
     "title": "Rick and Morty",
@@ -1281,7 +1281,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The fractured domestic lives of a nihilistic mad scientist and his anxious grandson are further complicated by their inter-dimensional misadventures."
   },
   {
-    "id": "tv-023",
+    "id": "tt1475582",
     "type": "tv",
     "rank": 23,
     "title": "Sherlock",
@@ -1339,7 +1339,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In modern-day London, brilliant but eccentric detective Sherlock Holmes teams with war veteran Dr. John Watson to crack baffling crimes, outwit formidable foes, and aid Scotland Yard with razor-sharp deduction."
   },
   {
-    "id": "tv-024",
+    "id": "tt0103359",
     "type": "tv",
     "rank": 24,
     "title": "Batman: The Animated Series",
@@ -1404,7 +1404,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Billionaire Bruce Wayne leads a double life as Batman, defending Gotham City from ruthless mobsters and costumed villains with help from Robin and a small circle of trusted allies."
   },
   {
-    "id": "tv-025",
+    "id": "tt3032476",
     "type": "tv",
     "rank": 25,
     "title": "Better Call Saul",
@@ -1468,7 +1468,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Albuquerque lawyer Jimmy McGill scrapes for clients and respect, but every win drags him closer to shady deals, dangerous players, and the alter ego Saul Goodman."
   },
   {
-    "id": "tv-026",
+    "id": "tt0386676",
     "type": "tv",
     "rank": 26,
     "title": "The Office",
@@ -1532,7 +1532,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A mockumentary on a group of typical office workers, where the workday consists of ego clashes, inappropriate behavior, tedium and romance."
   },
   {
-    "id": "tv-027",
+    "id": "tt11126994",
     "type": "tv",
     "rank": 27,
     "title": "Arcane",
@@ -1596,7 +1596,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Amid the stark discord of twin cities Piltover and Zaun, two sisters fight on rival sides of a war between magic technologies and clashing convictions."
   },
   {
-    "id": "tv-028",
+    "id": "tt0296310",
     "type": "tv",
     "rank": 28,
     "title": "The Blue Planet",
@@ -1642,7 +1642,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Explores Earth's oceans, from sunlit shallows to the deep sea, revealing the animals, habitats, and forces that shape life beneath the waves."
   },
   {
-    "id": "tv-029",
+    "id": "tt10541088",
     "type": "tv",
     "rank": 29,
     "title": "Clarkson's Farm",
@@ -1689,7 +1689,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follow Jeremy Clarkson as he attempts to run a farm in the countryside."
   },
   {
-    "id": "tv-030",
+    "id": "tt2098220",
     "type": "tv",
     "rank": 30,
     "title": "Hunter X Hunter",
@@ -1750,7 +1750,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Gon Freecss aspires to become a Hunter, an exceptional being capable of greatness. With his friends and his potential, he seeks out his father, who left him when he was younger."
   },
   {
-    "id": "tv-031",
+    "id": "tt12392504",
     "type": "tv",
     "rank": 31,
     "title": "Scam 1992: The Harshad Mehta Story",
@@ -1804,7 +1804,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The rise and fall of Harshad Mehta, a stockbroker who single-handedly took the stock market to great heights, is depicted."
   },
   {
-    "id": "tv-032",
+    "id": "tt2092588",
     "type": "tv",
     "rank": 32,
     "title": "Frozen Planet",
@@ -1856,7 +1856,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Focuses on life and the environment in both the Arctic and Antarctic."
   },
   {
-    "id": "tv-033",
+    "id": "tt0081912",
     "type": "tv",
     "rank": 33,
     "title": "Only Fools and Horses",
@@ -1905,7 +1905,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follows two brothers from a rough London estate as they wheel and deal through a number of dodgy deals and search for the big score that'll make them millionaires."
   },
   {
-    "id": "tv-034",
+    "id": "tt1806234",
     "type": "tv",
     "rank": 34,
     "title": "Human Planet",
@@ -1947,7 +1947,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A cinematic experience bringing you the most amazing human stories in the world. Humans and wildlife surviving in the most extreme environments on Earth"
   },
   {
-    "id": "tv-035",
+    "id": "tt0111893",
     "type": "tv",
     "rank": 35,
     "title": "The Beatles Anthology",
@@ -1994,7 +1994,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Beatles candidly tell their own story, with all its complexities and contradictions."
   },
   {
-    "id": "tv-036",
+    "id": "tt33043892",
     "type": "tv",
     "rank": 36,
     "title": "Dexter: Resurrection",
@@ -2051,7 +2051,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Dexter Morgan awakens from a coma and sets out for New York City, determined to find Harrison and make things right. But when Miami Metro's Angel Batista arrives with questions, Dexter realizes his past is catching up to him fast."
   },
   {
-    "id": "tv-037",
+    "id": "tt0098769",
     "type": "tv",
     "rank": 37,
     "title": "The Civil War",
@@ -2098,7 +2098,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A comprehensive survey of the American Civil War."
   },
   {
-    "id": "tv-038",
+    "id": "tt13675832",
     "type": "tv",
     "rank": 38,
     "title": "As If",
@@ -2145,7 +2145,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Yilmaz and Ilkkan are two friends who are constantly fighting each other. Their greatest feature is always being able to do something that will turn their ordinary lives upside down."
   },
   {
-    "id": "tv-039",
+    "id": "tt1865718",
     "type": "tv",
     "rank": 39,
     "title": "Gravity Falls",
@@ -2209,7 +2209,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Twin siblings Dipper and Mabel Pines spend the summer at their great-uncle's tourist trap in the enigmatic Gravity Falls, Oregon."
   },
   {
-    "id": "tv-040",
+    "id": "tt31938062",
     "type": "tv",
     "rank": 40,
     "title": "The Pitt",
@@ -2270,7 +2270,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The daily lives of healthcare professionals in a Pittsburgh hospital as they juggle personal crises, workplace politics, and the emotional toll of treating critically ill patients, revealing the resilience required in their noble calling."
   },
   {
-    "id": "tv-041",
+    "id": "tt0303461",
     "type": "tv",
     "rank": 41,
     "title": "Firefly",
@@ -2332,7 +2332,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A renegade crew aboard a small spacecraft tries to survive as they travel the unknown parts of the galaxy and evade warring factions as well as authority agents out to get them."
   },
   {
-    "id": "tv-042",
+    "id": "tt0877057",
     "type": "tv",
     "rank": 42,
     "title": "Death Note",
@@ -2396,7 +2396,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An intelligent high school student goes on a secret crusade to eliminate criminals from the world after discovering a notebook capable of killing anyone whose name is written into it."
   },
   {
-    "id": "tv-043",
+    "id": "tt4934214",
     "type": "tv",
     "rank": 43,
     "title": "Taskmaster",
@@ -2441,7 +2441,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Five comedians are set tasks challenging their creativity and wit. The tasks are supervised by Alex Horne but the Taskmaster, Greg Davies, always has the final word."
   },
   {
-    "id": "tv-044",
+    "id": "tt22248376",
     "type": "tv",
     "rank": 44,
     "title": "Frieren: Beyond Journey's End",
@@ -2504,7 +2504,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Elf mage Frieren and her fellow adventurers have defeated the Demon King and brought peace to the land. But Frieren will long outlive the rest of her former party. How will she come to understand what life means to the people around her?"
   },
   {
-    "id": "tv-045",
+    "id": "tt2297757",
     "type": "tv",
     "rank": 45,
     "title": "Nathan for You",
@@ -2557,7 +2557,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Nathan Fielder uses his business degree and life experiences to, in unorthodox ways, help real small businesses turn a profit."
   },
   {
-    "id": "tv-046",
+    "id": "tt9735318",
     "type": "tv",
     "rank": 46,
     "title": "The Beatles: Get Back",
@@ -2601,7 +2601,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In January 1969, The Beatles set out to write and record new songs for their first live show in more than two years, culminating in an impromptu concert atop their Savile Row studio."
   },
   {
-    "id": "tv-047",
+    "id": "tt0098904",
     "type": "tv",
     "rank": 47,
     "title": "Seinfeld",
@@ -2661,7 +2661,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The continuing misadventures of neurotic New York City stand-up comedian Jerry Seinfeld and his equally neurotic New York City friends."
   },
   {
-    "id": "tv-048",
+    "id": "tt0213338",
     "type": "tv",
     "rank": 48,
     "title": "Cowboy Bebop",
@@ -2723,7 +2723,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Intergalactic loners team up to track down fugitives and turn them in for cold hard cash."
   },
   {
-    "id": "tv-049",
+    "id": "tt2356777",
     "type": "tv",
     "rank": 49,
     "title": "True Detective",
@@ -2787,7 +2787,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Anthology series in which police investigations unearth the personal and professional secrets of those involved, both within and outside the law."
   },
   {
-    "id": "tv-050",
+    "id": "tt0092337",
     "type": "tv",
     "rank": 50,
     "title": "Dekalog",
@@ -2832,7 +2832,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ten television drama films, each one based on one of the Ten Commandments."
   },
   {
-    "id": "tv-051",
+    "id": "tt1508238",
     "type": "tv",
     "rank": 51,
     "title": "Apocalypse: The Second World War",
@@ -2880,7 +2880,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "This six-part series traces the Second World War, from the rise of the Nazis to the surrender of the Japanese, with detailed portraits of key figures."
   },
   {
-    "id": "tv-052",
+    "id": "tt2802850",
     "type": "tv",
     "rank": 52,
     "title": "Fargo",
@@ -2951,7 +2951,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Various chronicles of deception, intrigue, and murder in and around frozen Minnesota. All of these tales mysteriously lead back one way or another to Fargo, North Dakota."
   },
   {
-    "id": "tv-053",
+    "id": "tt0388629",
     "type": "tv",
     "rank": 53,
     "title": "One Piece",
@@ -3017,7 +3017,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A spirited young pirate sets sail with a growing crew in search of the legendary One Piece, facing dangerous seas and powerful rivals on his quest to become King of the Pirates."
   },
   {
-    "id": "tv-054",
+    "id": "tt2571774",
     "type": "tv",
     "rank": 54,
     "title": "Africa",
@@ -3066,7 +3066,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Africa, the world's wildest continent. David Attenborough takes an awe-inspiring journey through one of the most diverse places in the world. We visit deserts, savannas, and jungles and meet up with some of Africa's amazing wildlife."
   },
   {
-    "id": "tv-055",
+    "id": "tt0200276",
     "type": "tv",
     "rank": 55,
     "title": "The West Wing",
@@ -3127,7 +3127,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follows US president Josiah Bartlet and his administration as they tackle various political issues in order to maintain peace and harmony in the nation."
   },
   {
-    "id": "tv-056",
+    "id": "tt5622316",
     "type": "tv",
     "rank": 56,
     "title": "The Chosen",
@@ -3176,7 +3176,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Chosen is a historical drama based on the life of Jesus and those who knew him. Set against the backdrop of Roman oppression in first-century Israel, the series shares an authentic look at Jesus' revolutionary life and teachings."
   },
   {
-    "id": "tv-057",
+    "id": "tt7920978",
     "type": "tv",
     "rank": 57,
     "title": "Persona",
@@ -3222,7 +3222,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A man diagnosed with Alzheimer's decides to punish criminals."
   },
   {
-    "id": "tv-058",
+    "id": "tt26471411",
     "type": "tv",
     "rank": 58,
     "title": "When Life Gives You Tangerines",
@@ -3269,7 +3269,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In Jeju, a spirited girl and a steadfast boy's island story blossoms into a lifelong tale of setbacks and triumphs, proving love endures across time."
   },
   {
-    "id": "tv-059",
+    "id": "tt0108778",
     "type": "tv",
     "rank": 59,
     "title": "Friends",
@@ -3336,7 +3336,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The personal and professional lives of six friends living in the Manhattan borough of New York City."
   },
   {
-    "id": "tv-060",
+    "id": "tt7137906",
     "type": "tv",
     "rank": 60,
     "title": "When They See Us",
@@ -3387,7 +3387,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Five teens from Harlem become trapped in a nightmare when they're falsely accused of a brutal attack in Central Park. Based on the true story."
   },
   {
-    "id": "tv-061",
+    "id": "tt0472954",
     "type": "tv",
     "rank": 61,
     "title": "It's Always Sunny in Philadelphia",
@@ -3448,7 +3448,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Five friends with big egos and small brains are the proprietors of an Irish pub in Philadelphia."
   },
   {
-    "id": "tv-062",
+    "id": "tt10233448",
     "type": "tv",
     "rank": 62,
     "title": "Vinland Saga",
@@ -3505,7 +3505,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Following a tragedy, Thorfinn embarks on a journey with the man responsible for it to take his life in a duel as a true and honorable warrior."
   },
   {
-    "id": "tv-063",
+    "id": "tt14986406",
     "type": "tv",
     "rank": 63,
     "title": "Bleach: Thousand-Year Blood War",
@@ -3565,7 +3565,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The peace is suddenly broken when warning sirens blare through the Soul Society. Residents are disappearing without a trace and nobody knows who's behind it. Meanwhile, a darkness is approaching Ichigo and his friends in Karakura Town."
   },
   {
-    "id": "tv-064",
+    "id": "tt7660850",
     "type": "tv",
     "rank": 64,
     "title": "Succession",
@@ -3627,7 +3627,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Roy family is known for controlling the biggest media and entertainment company in the world. However, their world changes when their father steps down from the company."
   },
   {
-    "id": "tv-065",
+    "id": "tt4742876",
     "type": "tv",
     "rank": 65,
     "title": "TVF Pitchers",
@@ -3679,7 +3679,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A story of trials and tribulations of four young entrepreneurs who quit their day jobs in order to pursue their start up venture."
   },
   {
-    "id": "tv-066",
+    "id": "tt3398228",
     "type": "tv",
     "rank": 66,
     "title": "BoJack Horseman",
@@ -3742,7 +3742,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "BoJack Horseman was the star of the hit television show \"Horsin' Around\" in the '80s and '90s, but now he's washed up, living in Hollywood, complaining about everything, and wearing colorful sweaters."
   },
   {
-    "id": "tv-067",
+    "id": "tt3530232",
     "type": "tv",
     "rank": 67,
     "title": "Last Week Tonight with John Oliver",
@@ -3805,7 +3805,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Former Daily Show host and correspondent John Oliver brings his persona to this weekly news satire program."
   },
   {
-    "id": "tv-068",
+    "id": "tt0264235",
     "type": "tv",
     "rank": 68,
     "title": "Curb Your Enthusiasm",
@@ -3865,7 +3865,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Larry David stars as an over-the-top version of himself in this comedy series that shows how seemingly trivial details of day-to-day life can precipitate a catastrophic chain of events."
   },
   {
-    "id": "tv-069",
+    "id": "tt12004706",
     "type": "tv",
     "rank": 69,
     "title": "Panchayat",
@@ -3912,7 +3912,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A comedy-drama, which captures the journey of an engineering graduate Abhishek, who for lack of a better job option joins as secretary of a Panchayat office in a remote village of Uttar Pradesh."
   },
   {
-    "id": "tv-070",
+    "id": "tt0081834",
     "type": "tv",
     "rank": 70,
     "title": "Das Boot",
@@ -3962,7 +3962,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A World War II German U-Boat crew have a terrifying patrol mission in the early days of the war."
   },
   {
-    "id": "tv-071",
+    "id": "tt0063929",
     "type": "tv",
     "rank": 71,
     "title": "Monty Python's Flying Circus",
@@ -4019,7 +4019,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The original surreal sketch comedy showcase for the Monty Python troupe."
   },
   {
-    "id": "tv-072",
+    "id": "tt0072500",
     "type": "tv",
     "rank": 72,
     "title": "Fawlty Towers",
@@ -4065,7 +4065,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Hotel owner Basil Fawlty's incompetence, short fuse, and arrogance form a combination that ensures accidents and trouble are never far away."
   },
   {
-    "id": "tv-073",
+    "id": "tt0214341",
     "type": "tv",
     "rank": 73,
     "title": "Dragon Ball Z",
@@ -4126,7 +4126,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "With the help of the powerful Dragonballs, a team of fighters led by the saiyan warrior Goku defend the planet earth from extraterrestrial enemies."
   },
   {
-    "id": "tv-074",
+    "id": "tt10530900",
     "type": "tv",
     "rank": 74,
     "title": "Gullak",
@@ -4178,7 +4178,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Set in quaint by-lanes in the heart of India, Gullak is a collection of disarming and relatable tales of the Mishra family."
   },
   {
-    "id": "tv-075",
+    "id": "tt0096548",
     "type": "tv",
     "rank": 75,
     "title": "Blackadder Goes Forth",
@@ -4223,7 +4223,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Stuck in the middle of World War I, Captain Edmund Blackadder does his best to escape the banality of the war."
   },
   {
-    "id": "tv-076",
+    "id": "tt0121220",
     "type": "tv",
     "rank": 76,
     "title": "Dragon Ball Z",
@@ -4289,7 +4289,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Goku, his son Gohan and their allies defend Earth from increasingly powerful enemies, pushing their extraordinary abilities to the limit in battles that reach far beyond the planet."
   },
   {
-    "id": "tv-077",
+    "id": "tt0353049",
     "type": "tv",
     "rank": 77,
     "title": "Chappelle's Show",
@@ -4349,7 +4349,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Comedian Dave Chappelle hosts this sketch-comedy show that parodies many of the nuances of race and culture."
   },
   {
-    "id": "tv-078",
+    "id": "tt0193676",
     "type": "tv",
     "rank": 78,
     "title": "Freaks and Geeks",
@@ -4410,7 +4410,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A high school mathlete starts hanging out with a group of burnouts while her younger brother navigates his freshman year."
   },
   {
-    "id": "tv-079",
+    "id": "tt5182866",
     "type": "tv",
     "rank": 79,
     "title": "Reply 1988",
@@ -4456,7 +4456,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Five childhood friends, who all live in the same Ssangmundong neighborhood of Seoul in 1988, lean on each other to survive their challenging teen years and set a path for their futures."
   },
   {
-    "id": "tv-080",
+    "id": "tt1831164",
     "type": "tv",
     "rank": 80,
     "title": "Leyla and Mecnun",
@@ -4514,7 +4514,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "This unique, heartwarming show follows the extraordinary journey of a couple named Leyla (Ezgi Asaroglu) and Mecnun (Ali Atay). The series has garnered a massive fan base and critical acclaim."
   },
   {
-    "id": "tv-081",
+    "id": "tt0112130",
     "type": "tv",
     "rank": 81,
     "title": "Pride and Prejudice",
@@ -4559,7 +4559,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "While the arrival of wealthy gentlemen sends her marriage-minded mother into a frenzy, willful and opinionated Elizabeth Bennet matches wits with haughty Mr. Darcy."
   },
   {
-    "id": "tv-082",
+    "id": "tt0098936",
     "type": "tv",
     "rank": 82,
     "title": "Twin Peaks",
@@ -4624,7 +4624,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An idiosyncratic FBI agent investigates the murder of a young woman in the even more idiosyncratic town of Twin Peaks."
   },
   {
-    "id": "tv-083",
+    "id": "tt2707408",
     "type": "tv",
     "rank": 83,
     "title": "Narcos",
@@ -4687,7 +4687,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A chronicled look at the criminal exploits of Colombian drug lord Pablo Escobar, as well as the many other drug kingpins who plagued the country through the years."
   },
   {
-    "id": "tv-084",
+    "id": "tt0074006",
     "type": "tv",
     "rank": 84,
     "title": "I, Claudius",
@@ -4734,7 +4734,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The personal and governmental affairs of the Julio-Claudian dynasty at the beginning of the Roman Empire, as recalled by one of its rulers."
   },
   {
-    "id": "tv-085",
+    "id": "tt0318871",
     "type": "tv",
     "rank": 85,
     "title": "Berserk",
@@ -4800,7 +4800,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Guts, a wandering mercenary, joins the Band of the Hawk after being defeated in a duel by Griffith, the group's leader and founder. Together, they dominate every battle, but something menacing lurks in the shadows."
   },
   {
-    "id": "tv-086",
+    "id": "tt0121955",
     "type": "tv",
     "rank": 86,
     "title": "South Park",
@@ -4857,7 +4857,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The misadventures of four foul-mouthed, dirty-minded, irreverent grade-schoolers who live in the quiet, dysfunctional mountain town of South Park, Colorado."
   },
   {
-    "id": "tv-087",
+    "id": "tt9432978",
     "type": "tv",
     "rank": 87,
     "title": "Kota Factory",
@@ -4911,7 +4911,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In a city of coaching centers known to train India’s finest collegiate minds, an earnest but unexceptional student and his friends navigate campus life."
   },
   {
-    "id": "tv-088",
+    "id": "tt1910272",
     "type": "tv",
     "rank": 88,
     "title": "Steins; Gate",
@@ -4973,7 +4973,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After discovering time travel, a university student and his colleagues must use their knowledge of it to stop an evil organization and their diabolical plans."
   },
   {
-    "id": "tv-089",
+    "id": "tt7923710",
     "type": "tv",
     "rank": 89,
     "title": "My Mister",
@@ -5016,7 +5016,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A man in his 40s withstands the weight of life. A woman in her 20s goes through different experiences, but also withstands the weight of her life. The man and woman get together to help each other."
   },
   {
-    "id": "tv-090",
+    "id": "tt3718778",
     "type": "tv",
     "rank": 90,
     "title": "Over the Garden Wall",
@@ -5077,7 +5077,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Two brothers find themselves lost in a mysterious land and try to find their way home."
   },
   {
-    "id": "tv-091",
+    "id": "tt2085059",
     "type": "tv",
     "rank": 91,
     "title": "Black Mirror",
@@ -5142,7 +5142,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Featuring stand-alone dramas -- sharp, suspenseful, satirical tales that explore techno-paranoia -- \"Black Mirror\" is a contemporary reworking of \"The Twilight Zone\" with stories that tap into the collective unease about the modern world."
   },
   {
-    "id": "tv-092",
+    "id": "tt2442560",
     "type": "tv",
     "rank": 92,
     "title": "Peaky Blinders",
@@ -5199,7 +5199,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A gangster family epic set in 1919 Birmingham, England; centered on a gang who sew razor blades in the peaks of their caps, and their fierce boss Tommy Shelby."
   },
   {
-    "id": "tv-093",
+    "id": "tt0248654",
     "type": "tv",
     "rank": 93,
     "title": "Six Feet Under",
@@ -5261,7 +5261,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When death is your business, what is your life? Laced with irony and dark situational humor, the show approaches the subject of death through the eyes of the Fisher family, who owns and operates a funeral home in Los Angeles."
   },
   {
-    "id": "tv-094",
+    "id": "tt0434706",
     "type": "tv",
     "rank": 94,
     "title": "Monster",
@@ -5328,7 +5328,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Tenma, a brilliant neurosurgeon with a promising future, risks his career to save the life of a critically wounded young boy. The boy, now a charismatic young man, reappears 9 years later in the midst of a string of unusual serial murders."
   },
   {
-    "id": "tv-095",
+    "id": "tt10986410",
     "type": "tv",
     "rank": 95,
     "title": "Ted Lasso",
@@ -5391,7 +5391,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "American college football coach Ted Lasso is hired to manage AFC Richmond, a struggling English soccer club, and must win over skeptical players, staff, and fans."
   },
   {
-    "id": "tv-096",
+    "id": "tt5753856",
     "type": "tv",
     "rank": 96,
     "title": "Dark",
@@ -5446,7 +5446,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A family saga with a supernatural twist, set in a German town where the disappearance of two young children exposes the relationships among four families."
   },
   {
-    "id": "tv-097",
+    "id": "tt0384766",
     "type": "tv",
     "rank": 97,
     "title": "Rome",
@@ -5511,7 +5511,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The lives of both illustrious and ordinary Romans in the last days of the Roman Republic."
   },
   {
-    "id": "tv-098",
+    "id": "tt0988824",
     "type": "tv",
     "rank": 98,
     "title": "Naruto: Shippuden",
@@ -5577,7 +5577,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Naruto Uzumaki, is a loud, hyperactive, adolescent ninja who constantly searches for approval and recognition, as well as to become Hokage, who is acknowledged as the leader and strongest of all ninja in the village."
   },
   {
-    "id": "tv-099",
+    "id": "tt0118421",
     "type": "tv",
     "rank": 99,
     "title": "Oz",
@@ -5637,7 +5637,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follows the daily activities of the Inmates at the Oswald Maximum Security Correctional Facility (aka \"Oz\" for short), an unusual prison where its criminal inhabitants face challenges head on behind bars and do all they can to stay alive."
   },
   {
-    "id": "tv-100",
+    "id": "tt5712554",
     "type": "tv",
     "rank": 100,
     "title": "The Grand Tour",
@@ -5688,7 +5688,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Jeremy, Richard and James embark on an adventure across the globe, driving new and exciting automobiles from manufacturers all over the world."
   },
   {
-    "id": "tv-101",
+    "id": "tt6741278",
     "type": "tv",
     "rank": 101,
     "title": "Invincible",
@@ -5755,7 +5755,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When 17-year-old Mark Grayson inherits superpowers, he becomes the superhero Invincible."
   },
   {
-    "id": "tv-102",
+    "id": "tt0286486",
     "type": "tv",
     "rank": 102,
     "title": "The Shield",
@@ -5818,7 +5818,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A gang of corrupt Los Angeles Police Department cops uses illegal methods to maintain law and order, whilst engaging in a series of undercover dealings secretly in order to get rich."
   },
   {
-    "id": "tv-103",
+    "id": "tt1606375",
     "type": "tv",
     "rank": 103,
     "title": "Downton Abbey",
@@ -5873,7 +5873,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A chronicle of the lives of the British aristocratic Crawley family and their servants in the early twentieth century."
   },
   {
-    "id": "tv-104",
+    "id": "tt0407362",
     "type": "tv",
     "rank": 104,
     "title": "Battlestar Galactica",
@@ -5937,7 +5937,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When an old enemy, the Cylons, resurface and obliterate the 12 colonies, the crew of the aged Galactica protect a small civilian fleet - the last of humanity - as they journey toward the fabled 13th colony, Earth."
   },
   {
-    "id": "tv-105",
+    "id": "tt5687612",
     "type": "tv",
     "rank": 105,
     "title": "Fleabag",
@@ -5982,7 +5982,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A young woman tries to cope with life in London while coming to terms with a recent tragedy."
   },
   {
-    "id": "tv-106",
+    "id": "tt0092455",
     "type": "tv",
     "rank": 106,
     "title": "Star Trek: The Next Generation",
@@ -6048,7 +6048,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Set almost 100 years after Captain Kirk's five-year mission, a new generation of Starfleet officers sets off in the U.S.S. Enterprise-D on its own mission to go where no one has gone before."
   },
   {
-    "id": "tv-107",
+    "id": "tt38268282",
     "type": "tv",
     "rank": 107,
     "title": "Steel Ball Run: JoJo's Bizarre Adventure",
@@ -6100,7 +6100,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A paraplegic ex-jockey joins forces with an outlaw to compete in the first cross-continental horse race across North America in the 1800s."
   },
   {
-    "id": "tv-108",
+    "id": "tt0804503",
     "type": "tv",
     "rank": 108,
     "title": "Mad Men",
@@ -6161,7 +6161,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A drama about one of New York's most prestigious ad agencies at the beginning of the 1960s, focusing on one of the firm's most mysterious but extremely talented ad executives, Donald Draper."
   },
   {
-    "id": "tv-109",
+    "id": "tt0387764",
     "type": "tv",
     "rank": 109,
     "title": "Peep Show",
@@ -6215,7 +6215,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Mark and Jez are a couple of twenty-something roommates who have nothing in common - except for the fact that their lives are anything but normal. Mayhem ensues as the pair strive to cope with day-to-day life."
   },
   {
-    "id": "tv-110",
+    "id": "tt16026746",
     "type": "tv",
     "rank": 110,
     "title": "X-Men '97",
@@ -6274,7 +6274,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A band of mutants use their uncanny gifts to protect a world that hates and fears them; they're challenged like never before, forced to face a dangerous and unexpected new future."
   },
   {
-    "id": "tv-111",
+    "id": "tt0281491",
     "type": "tv",
     "rank": 111,
     "title": "Still Game",
@@ -6318,7 +6318,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Cult Scottish comedy about the lives of two OAP's Jack and Victor and their views on how it used to be in the old days and how bad it is now in the fictional area of Craiglang, Glasgow."
   },
   {
-    "id": "tv-112",
+    "id": "tt13309742",
     "type": "tv",
     "rank": 112,
     "title": "Blue Eye Samurai",
@@ -6375,7 +6375,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In Edo-period Japan, a young warrior driven by a dream of revenge cuts a bloody path toward destiny."
   },
   {
-    "id": "tv-113",
+    "id": "tt0158417",
     "type": "tv",
     "rank": 113,
     "title": "Mahabharat",
@@ -6427,7 +6427,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When a dynastic struggle between the collateral branches of the Kuru clan, the Kauravas and Pandavas lead them to the threshold of war, Lord Krishna decides to step in and take control of the situation."
   },
   {
-    "id": "tv-114",
+    "id": "tt0096697",
     "type": "tv",
     "rank": 114,
     "title": "The Simpsons",
@@ -6489,7 +6489,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The satiric half-hour adventures of a working-class family in the misfit city of Springfield."
   },
   {
-    "id": "tv-115",
+    "id": "tt6025022",
     "type": "tv",
     "rank": 115,
     "title": "Justice League Unlimited",
@@ -6547,7 +6547,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A continuation of the Justice League animated series finds the original members of the team joined in their battle against crime and evil by dozens of other heroes from the DC comics universe."
   },
   {
-    "id": "tv-116",
+    "id": "tt0412142",
     "type": "tv",
     "rank": 116,
     "title": "House",
@@ -6608,7 +6608,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Using a crack team of doctors and his wits, an antisocial maverick doctor specializing in diagnostic medicine does whatever it takes to solve puzzling cases that come his way."
   },
   {
-    "id": "tv-117",
+    "id": "tt0994314",
     "type": "tv",
     "rank": 117,
     "title": "Code Geass: Lelouch of the Rebellion",
@@ -6666,7 +6666,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After being given a mysterious power to control others, an outcast prince becomes the masked leader of the rebellion against an all-powerful empire."
   },
   {
-    "id": "tv-118",
+    "id": "tt0086661",
     "type": "tv",
     "rank": 118,
     "title": "The Adventures of Sherlock Holmes",
@@ -6724,7 +6724,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Sherlock Holmes and Dr Watson solve the mysteries of copper beeches, a Greek interpreter, the Norwood builder, a resident patient, the red-headed league, and one final problem."
   },
   {
-    "id": "tv-119",
+    "id": "tt0481256",
     "type": "tv",
     "rank": 119,
     "title": "Fighting Spirit",
@@ -6783,7 +6783,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ippo, a teenage boy with a pure heart and unrelenting determination, discovers a passion for boxing after veteran fighter Takamura saves him from bullies."
   },
   {
-    "id": "tv-120",
+    "id": "tt2303687",
     "type": "tv",
     "rank": 120,
     "title": "Line of Duty",
@@ -6837,7 +6837,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "British crime drama series following a team of elite detectives tasked with investigating police corruption."
   },
   {
-    "id": "tv-121",
+    "id": "tt1628033",
     "type": "tv",
     "rank": 121,
     "title": "Top Gear",
@@ -6904,7 +6904,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The hosts talk about everything car-related. From new cars to how they're fueled, this show has it all."
   },
   {
-    "id": "tv-122",
+    "id": "tt0268093",
     "type": "tv",
     "rank": 122,
     "title": "Ramayan",
@@ -6955,7 +6955,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An adaptation of the ancient epic in which the exiled Prince Rama and his brother Laxman set out to save Rama's wife, Sita, who has been kidnapped by the demon king of Lanka Ravana."
   },
   {
-    "id": "tv-123",
+    "id": "tt0062588",
     "type": "tv",
     "rank": 123,
     "title": "Mister Rogers' Neighborhood",
@@ -7011,7 +7011,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Fred Rogers explores various topics for young viewers through presentations and music, both in his world and in the Neighborhood of Make-Believe."
   },
   {
-    "id": "tv-124",
+    "id": "tt0758745",
     "type": "tv",
     "rank": 124,
     "title": "Friday Night Lights",
@@ -7073,7 +7073,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A drama that follows the lives of the Dillon Panthers, one of the nation's best high school football teams, and their head coach Eric Taylor."
   },
   {
-    "id": "tv-125",
+    "id": "tt0367279",
     "type": "tv",
     "rank": 125,
     "title": "Arrested Development",
@@ -7134,7 +7134,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Level-headed son Michael Bluth takes over family affairs after his father is imprisoned. But the rest of his spoiled, dysfunctional family are making his job unbearable."
   },
   {
-    "id": "tv-126",
+    "id": "tt1305826",
     "type": "tv",
     "rank": 126,
     "title": "Adventure Time",
@@ -7203,7 +7203,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A 12-year-old boy and his best friend, a wise 28-year-old dog with magical powers, go on a series of surreal adventures in a remote future."
   },
   {
-    "id": "tv-127",
+    "id": "tt7472896",
     "type": "tv",
     "rank": 127,
     "title": "Mr Inbetween",
@@ -7248,7 +7248,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ray Shoesmith is a father, ex-husband, boyfriend, brother and best friend; tough roles to juggle in the modern age. Especially, when you're also a criminal for hire."
   },
   {
-    "id": "tv-128",
+    "id": "tt5555260",
     "type": "tv",
     "rank": 128,
     "title": "This Is Us",
@@ -7311,7 +7311,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A heartwarming and emotional story about a unique set of triplets, their struggles, and their wonderful parents."
   },
   {
-    "id": "tv-129",
+    "id": "tt5788792",
     "type": "tv",
     "rank": 129,
     "title": "The Marvelous Mrs. Maisel",
@@ -7368,7 +7368,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After her husband leaves her, young mother of two Miriam \"Midge\" Maisel discovers that she has a talent for stand-up comedy. Could this be her calling?"
   },
   {
-    "id": "tv-130",
+    "id": "tt11280740",
     "type": "tv",
     "rank": 130,
     "title": "Severance",
@@ -7428,7 +7428,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs."
   },
   {
-    "id": "tv-131",
+    "id": "tt10801534",
     "type": "tv",
     "rank": 131,
     "title": "How to with John Wilson",
@@ -7477,7 +7477,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An anxious New Yorker attempts to give everyday advice while dealing with his own personal issues."
   },
   {
-    "id": "tv-132",
+    "id": "tt0111958",
     "type": "tv",
     "rank": 132,
     "title": "Father Ted",
@@ -7522,7 +7522,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Three misfit priests and their housekeeper live on Craggy Island, not the peaceful and quiet part of Ireland that it seems to be."
   },
   {
-    "id": "tv-133",
+    "id": "tt14392248",
     "type": "tv",
     "rank": 133,
     "title": "Aspirants",
@@ -7572,7 +7572,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "It is the story of the journey of three UPSC (public service competitive exams in India) aspirants and their friendship against all odds."
   },
   {
-    "id": "tv-134",
+    "id": "tt0459159",
     "type": "tv",
     "rank": 134,
     "title": "The Thick of It",
@@ -7629,7 +7629,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Minister for Social Affairs is continually harassed by Number 10's policy enforcer and dependent on his not-so-reliable team of civil servants."
   },
   {
-    "id": "tv-135",
+    "id": "tt1795096",
     "type": "tv",
     "rank": 135,
     "title": "Behzat Ç: An Ankara Detective Story",
@@ -7684,7 +7684,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An inharmonious police team in Ankara Police Force and its discredited police chief fight crime."
   },
   {
-    "id": "tv-136",
+    "id": "tt0773262",
     "type": "tv",
     "rank": 136,
     "title": "Dexter",
@@ -7749,7 +7749,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "He's smart. He's lovable. He's Dexter Morgan, America's favorite serial killer, who spends his days solving crimes and his nights committing them."
   },
   {
-    "id": "tv-137",
+    "id": "tt0106179",
     "type": "tv",
     "rank": 137,
     "title": "The X-Files",
@@ -7815,7 +7815,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "FBI Special Agents Fox Mulder and Dana Scully investigate unsolved unexplained cases known as X-Files."
   },
   {
-    "id": "tv-138",
+    "id": "tt1266020",
     "type": "tv",
     "rank": 138,
     "title": "Parks and Recreation",
@@ -7876,7 +7876,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The absurd antics of an Indiana town's public officials as they pursue sundry projects to make their city a better place."
   },
   {
-    "id": "tv-139",
+    "id": "tt0094525",
     "type": "tv",
     "rank": 139,
     "title": "Poirot",
@@ -7941,7 +7941,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Hercule Poirot, a famous Belgian detective, who has an impeccable knack for getting embroiled in a mystery, solves crimes along with Captain Hastings and Scotland Yard Chief Inspector James Japp."
   },
   {
-    "id": "tv-140",
+    "id": "tt13991232",
     "type": "tv",
     "rank": 140,
     "title": "1883",
@@ -7987,7 +7987,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The post-Civil war generation of the Dutton family travels to Texas, and joins a wagon train undertaking the arduous journey west to Oregon, before settling in Montana to establish what would eventually become the Yellowstone Ranch."
   },
   {
-    "id": "tv-141",
+    "id": "tt30263074",
     "type": "tv",
     "rank": 141,
     "title": "Sapne Vs Everyone",
@@ -8030,7 +8030,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Two obsessive dreamers collide with the resistance of expectations, morality and each other."
   },
   {
-    "id": "tv-142",
+    "id": "tt3322312",
     "type": "tv",
     "rank": 142,
     "title": "Daredevil",
@@ -8099,7 +8099,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A blind lawyer by day, vigilante by night. Matt Murdock fights the crime of New York as Daredevil."
   },
   {
-    "id": "tv-143",
+    "id": "tt4786824",
     "type": "tv",
     "rank": 143,
     "title": "The Crown",
@@ -8163,7 +8163,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follows the political rivalries and romances of Queen Elizabeth II's reign and the events that shaped Britain for the second half of the 20th century."
   },
   {
-    "id": "tv-144",
+    "id": "tt0348914",
     "type": "tv",
     "rank": 144,
     "title": "Deadwood",
@@ -8228,7 +8228,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A show set in the late 1800s, revolving around the characters of Deadwood, South Dakota; a town of deep corruption and crime."
   },
   {
-    "id": "tv-145",
+    "id": "tt4288182",
     "type": "tv",
     "rank": 145,
     "title": "Atlanta",
@@ -8288,7 +8288,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Earn and his cousin Alfred try to make their way in the world through Atlanta's rap scene. Along the way they come face-to-face with social and economic issues touching on race, relationships, poverty, status, and parenthood."
   },
   {
-    "id": "tv-146",
+    "id": "tt1518542",
     "type": "tv",
     "rank": 146,
     "title": "Sarabhai V/S Sarabhai",
@@ -8333,7 +8333,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Revolves around the lives of the members of an Uber Wealthy - High Society Gujarati family of Cuffe Parade - South Mumbai, whose daughter-in-law is from a middle class Delhi background."
   },
   {
-    "id": "tv-147",
+    "id": "tt0096657",
     "type": "tv",
     "rank": 147,
     "title": "Mr. Bean",
@@ -8384,7 +8384,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Bumbling, childlike Mr. Bean has trouble completing the simplest of day-to-day tasks, but his perseverance and resourcefulness frequently allow him to find ingenious ways around problems."
   },
   {
-    "id": "tv-148",
+    "id": "tt0096639",
     "type": "tv",
     "rank": 148,
     "title": "Lonesome Dove",
@@ -8430,7 +8430,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Two former Texas Rangers renew their spirit of adventure as they and several other residents of a small Texas town join a cattle drive to the Montana Territory."
   },
   {
-    "id": "tv-149",
+    "id": "tt5290382",
     "type": "tv",
     "rank": 149,
     "title": "Mindhunter",
@@ -8490,7 +8490,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In the late 1970s, two FBI agents broaden the realm of criminal science by investigating the psychology behind murder and end up getting too close to real-life monsters."
   },
   {
-    "id": "tv-150",
+    "id": "tt1733785",
     "type": "tv",
     "rank": 150,
     "title": "The Bridge",
@@ -8556,7 +8556,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When a body is found on the bridge between Denmark and Sweden, right on the border, Danish inspector Martin Rohde and Swedish Saga Norén have to share jurisdiction and work together to find the killer."
   },
   {
-    "id": "tv-151",
+    "id": "tt9140342",
     "type": "tv",
     "rank": 151,
     "title": "It's a Sin",
@@ -8599,7 +8599,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "It is 1981 and Ritchie, Roscoe and Colin begin a new life in London. Strangers at first, these lads and Jill find themselves thrown together. But a new virus is on the rise, and soon their lives will be tested in ways they never imagined."
   },
   {
-    "id": "tv-152",
+    "id": "tt1856010",
     "type": "tv",
     "rank": 152,
     "title": "House of Cards",
@@ -8661,7 +8661,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A Congressman works with his equally conniving wife to exact revenge on the people who betrayed him."
   },
   {
-    "id": "tv-153",
+    "id": "tt3398540",
     "type": "tv",
     "rank": 153,
     "title": "Haikyuu!!",
@@ -8721,7 +8721,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Determined to be like the volleyball championship's star player nicknamed \"the small giant\", Shoyo joins his school's volleyball club."
   },
   {
-    "id": "tv-154",
+    "id": "tt0088484",
     "type": "tv",
     "rank": 154,
     "title": "Blackadder II",
@@ -8765,7 +8765,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In the Tudor court of Elizabeth I, Lord Edmund Blackadder strives to win Her Majesty's favour while attempting to avoid a grisly fate should he offend her."
   },
   {
-    "id": "tv-155",
+    "id": "tt10332508",
     "type": "tv",
     "rank": 155,
     "title": "Primal",
@@ -8823,7 +8823,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A caveman and a dinosaur bond over unfortunate tragedies and become each other's only hope of survival in a treacherous world."
   },
   {
-    "id": "tv-156",
+    "id": "tt4063800",
     "type": "tv",
     "rank": 156,
     "title": "The Bureau",
@@ -8890,7 +8890,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A very unique and captivating series about the \"bureau des légendes\", the mythical powerhouse within the French Secret Service and its dare devil ghost agents."
   },
   {
-    "id": "tv-157",
+    "id": "tt9253284",
     "type": "tv",
     "rank": 157,
     "title": "Andor",
@@ -8947,7 +8947,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In an era filled with danger, deception, and intrigue, Cassian Andor embarks on a path that is destined to turn him into a Rebel hero."
   },
   {
-    "id": "tv-158",
+    "id": "tt8111088",
     "type": "tv",
     "rank": 158,
     "title": "The Mandalorian",
@@ -9007,7 +9007,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The travels of a lone bounty hunter in the outer reaches of the galaxy, far from the authority of the New Republic."
   },
   {
-    "id": "tv-159",
+    "id": "tt0229889",
     "type": "tv",
     "rank": 159,
     "title": "El Chavo",
@@ -9054,7 +9054,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The misadventures of a poor, homeless, fumbling boy and his friends in their humble neighborhood."
   },
   {
-    "id": "tv-160",
+    "id": "tt10850932",
     "type": "tv",
     "rank": 160,
     "title": "Crash Landing on You",
@@ -9101,7 +9101,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The absolute top secret love story of a chaebol heiress who made an emergency landing in North Korea because of a paragliding accident and a North Korean special officer who falls in love with her and who is hiding and protecting her."
   },
   {
-    "id": "tv-161",
+    "id": "tt0080306",
     "type": "tv",
     "rank": 161,
     "title": "Yes Minister",
@@ -9147,7 +9147,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The Right Honorable James Hacker has landed the plum job of Cabinet Minister to the Department of Administration. At last he is in a position of power and can carry out some long-needed reforms, or so he thinks."
   },
   {
-    "id": "tv-162",
+    "id": "tt13111040",
     "type": "tv",
     "rank": 162,
     "title": "The Offer",
@@ -9204,7 +9204,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Oscar-winning producer Albert S. Ruddy's never-before-revealed experiences of making The Godfather (1972)."
   },
   {
-    "id": "tv-163",
+    "id": "tt27497448",
     "type": "tv",
     "rank": 163,
     "title": "A Knight of the Seven Kingdoms",
@@ -9256,7 +9256,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A century before the events of \"Game of Thrones,\" Ser Duncan the Tall, and his squire, Egg, wander through Westeros while the Targaryen dynasty rule the Iron Throne. Great destinies and enemies await the incomparable friends."
   },
   {
-    "id": "tv-164",
+    "id": "tt2788316",
     "type": "tv",
     "rank": 164,
     "title": "Shōgun",
@@ -9318,7 +9318,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "When a mysterious European ship is found marooned in a nearby Japanese fishing village, Lord Yoshii Toranaga discovers secrets that could tip the scales of power and devastate his enemies."
   },
   {
-    "id": "tv-165",
+    "id": "tt9103932",
     "type": "tv",
     "rank": 165,
     "title": "Greatest Events of WWII in Colour",
@@ -9366,7 +9366,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A series of colorized archive footage of important events during World War II."
   },
   {
-    "id": "tv-166",
+    "id": "tt7562112",
     "type": "tv",
     "rank": 166,
     "title": "Pose",
@@ -9422,7 +9422,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In the New York of the late '80s and early '90s, this is a story of ball culture and the gay and trans community, the raging AIDS crisis, and capitalism."
   },
   {
-    "id": "tv-167",
+    "id": "tt2049116",
     "type": "tv",
     "rank": 167,
     "title": "Gomorrah",
@@ -9483,7 +9483,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ciro disregards tradition in his attempt to become the next boss of his crime syndicate. The internal power struggle puts him and his entire family's life at risk."
   },
   {
-    "id": "tv-168",
+    "id": "tt0090509",
     "type": "tv",
     "rank": 168,
     "title": "The Return of Sherlock Holmes",
@@ -9542,7 +9542,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Sherlock Holmes and Dr Watson solve the mysteries of the devil's foot, Silver Blaze, Wisteria Lodge and the Bruce-Partington Plans."
   },
   {
-    "id": "tv-169",
+    "id": "tt4508902",
     "type": "tv",
     "rank": 169,
     "title": "One Punch Man",
@@ -9601,7 +9601,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Saitama, a superhero who can defeat any foe with a single punch, battles boredom as he searches for a worthy opponent in a world plagued by monsters."
   },
   {
-    "id": "tv-170",
+    "id": "tt0092324",
     "type": "tv",
     "rank": 170,
     "title": "Blackadder the Third",
@@ -9645,7 +9645,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In the Regency era, Mr E. Blackadder serves as butler to the foppish numskull Prince George amidst the fads and crazes of the time."
   },
   {
-    "id": "tv-171",
+    "id": "tt1870479",
     "type": "tv",
     "rank": 171,
     "title": "The Newsroom",
@@ -9706,7 +9706,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A newsroom undergoes some changes in its workings and morals as a new team is brought in, bringing unexpected results for its existing news anchor."
   },
   {
-    "id": "tv-172",
+    "id": "tt15435876",
     "type": "tv",
     "rank": 172,
     "title": "The Penguin",
@@ -9762,7 +9762,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Following the events of The Batman (2022), Oz Cobb, a.k.a. the Penguin, makes a play to seize the reins of the crime world in Gotham."
   },
   {
-    "id": "tv-173",
+    "id": "tt4299972",
     "type": "tv",
     "rank": 173,
     "title": "The Jinx: The Life and Deaths of Robert Durst",
@@ -9811,7 +9811,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Filmmaker Andrew Jarecki examines the complicated life of reclusive real estate icon Robert Durst, the key suspect in a series of unsolved crimes."
   },
   {
-    "id": "tv-174",
+    "id": "tt0106028",
     "type": "tv",
     "rank": 174,
     "title": "Homicide: Life on the Street",
@@ -9875,7 +9875,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An American police procedural television series chronicling the work of a fictional version of the Baltimore Police Department's Homicide Unit."
   },
   {
-    "id": "tv-175",
+    "id": "tt5421602",
     "type": "tv",
     "rank": 175,
     "title": "Anne with an E",
@@ -9938,7 +9938,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The adventures of a young orphan girl living in late-19th-century Canada. Follow Anne as she learns to navigate her new life on Prince Edward Island in this new take on L.M. Montgomery's classic novels."
   },
   {
-    "id": "tv-176",
+    "id": "tt0979432",
     "type": "tv",
     "rank": 176,
     "title": "Boardwalk Empire",
@@ -10000,7 +10000,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "An Atlantic City politician plays both sides of the law by conspiring with gangsters during the Prohibition era."
   },
   {
-    "id": "tv-177",
+    "id": "tt4834232",
     "type": "tv",
     "rank": 177,
     "title": "Critical Role",
@@ -10046,7 +10046,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A live weekly show in which a band of professional voice actors improvise, role-play, and roll their way through an epic Dungeons and Dragons campaign."
   },
   {
-    "id": "tv-178",
+    "id": "tt9174558",
     "type": "tv",
     "rank": 178,
     "title": "Dopesick",
@@ -10096,7 +10096,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The series takes viewers to the epicenter of America's struggle with opioid addiction, from the boardrooms of Purdue Pharma, to a distressed Virginia mining community, to the hallways of the DEA."
   },
   {
-    "id": "tv-179",
+    "id": "tt1486217",
     "type": "tv",
     "rank": 179,
     "title": "Archer",
@@ -10159,7 +10159,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Suave, confident and devastatingly handsome Sterling Archer, the world's greatest spy, and his misguided cohorts navigate the spy world."
   },
   {
-    "id": "tv-180",
+    "id": "tt8595766",
     "type": "tv",
     "rank": 180,
     "title": "Yeh Meri Family",
@@ -10217,7 +10217,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Through the lens of a 90s kid, we witness a family navigate through the ups and downs of life during this magical and nostalgic era."
   },
   {
-    "id": "tv-181",
+    "id": "tt21056886",
     "type": "tv",
     "rank": 181,
     "title": "Scavengers Reign",
@@ -10275,7 +10275,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The crew of a damaged deep space freighter are stranded on a beautiful but dangerous planet."
   },
   {
-    "id": "tv-182",
+    "id": "tt2063241",
     "type": "tv",
     "rank": 182,
     "title": "Farouk Omar",
@@ -10324,7 +10324,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The life of Umar Ibn Al-Khattab, the second Caliph of Rashidun Caliphate, before and after he embraces in Islam."
   },
   {
-    "id": "tv-183",
+    "id": "tt0094517",
     "type": "tv",
     "rank": 183,
     "title": "Mystery Science Theater 3000",
@@ -10383,7 +10383,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In the not-too-distant future Joel Robinson is held captive by Dr. Forrester and TV's Frank, forced to watch B-Grade movies on the Satellite of Love with the help of his robot friends: Cambot, Gypsy, Tom Servo and Crow T. Robot."
   },
   {
-    "id": "tv-184",
+    "id": "tt0053488",
     "type": "tv",
     "rank": 184,
     "title": "The Bugs Bunny Show",
@@ -10445,7 +10445,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "TV series featuring the classic Looney Tunes animated shorts."
   },
   {
-    "id": "tv-185",
+    "id": "tt1489428",
     "type": "tv",
     "rank": 185,
     "title": "Justified",
@@ -10511,7 +10511,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Enforcing his own brand of justice, U.S. Marshal Raylan Givens, a strong-willed, quiet law-man haunted by his past, returns to his native town to see that justice is served to those in need."
   },
   {
-    "id": "tv-186",
+    "id": "tt4574334",
     "type": "tv",
     "rank": 186,
     "title": "Stranger Things",
@@ -10575,7 +10575,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In 1980s Indiana, a group of young friends witness supernatural forces and secret government exploits. As they search for answers, the children unravel a series of extraordinary mysteries."
   },
   {
-    "id": "tv-187",
+    "id": "tt10802170",
     "type": "tv",
     "rank": 187,
     "title": "The Rehearsal",
@@ -10622,7 +10622,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Nathan Fielder gives people a chance to rehearse for their own lives in a world where nothing ever works out as expected."
   },
   {
-    "id": "tv-188",
+    "id": "tt0380136",
     "type": "tv",
     "rank": 188,
     "title": "QI",
@@ -10670,7 +10670,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A comedy panel game in which being Quite Interesting is more important than being right. Sandi Toksvig is joined each week by four comedians to share anecdotes and trivia, and maybe answer some questions as well."
   },
   {
-    "id": "tv-189",
+    "id": "tt0314979",
     "type": "tv",
     "rank": 189,
     "title": "Battlestar Galactica",
@@ -10717,7 +10717,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Following the destruction of the Twelve Colonies of Kobol by the Cylons, a rag-tag fugitive fleet of the last remnants of mankind flees the pursuing Cylons while simultaneously searching for their true home: Earth."
   },
   {
-    "id": "tv-190",
+    "id": "tt2701582",
     "type": "tv",
     "rank": 190,
     "title": "Endeavour",
@@ -10772,7 +10772,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Set from 1965 into the 1970s, the show follows Endeavour Morse in his early years as a police constable. Working alongside his senior partner DI Fred Thursday, Morse engages in a number of investigations around Oxford."
   },
   {
-    "id": "tv-191",
+    "id": "tt1710308",
     "type": "tv",
     "rank": 191,
     "title": "Regular Show",
@@ -10836,7 +10836,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The surreal misadventures of two best friends--a blue jay and a raccoon--as they seek to liven up their mundane jobs as groundskeepers at the local park."
   },
   {
-    "id": "tv-192",
+    "id": "tt0088509",
     "type": "tv",
     "rank": 192,
     "title": "Dragon Ball",
@@ -10900,7 +10900,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A young martial artist named Goku teams up with inventor Bulma and other quirky allies on a globe-trotting quest to find the seven Dragon Balls, mystical orbs that can summon a wish-granting dragon."
   },
   {
-    "id": "tv-193",
+    "id": "tt0417373",
     "type": "tv",
     "rank": 193,
     "title": "The Venture Bros.",
@@ -10955,7 +10955,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The bizarre escapades of pseudo-heroic scientist Dr. Rusty Venture, his competent, high-strung bodyguard, and his two overenthusiastic sons."
   },
   {
-    "id": "tv-194",
+    "id": "tt0275137",
     "type": "tv",
     "rank": 194,
     "title": "Justice League",
@@ -11015,7 +11015,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Seven of the most formidable heroes form arguably the most powerful team ever."
   },
   {
-    "id": "tv-195",
+    "id": "tt0086831",
     "type": "tv",
     "rank": 195,
     "title": "Yes, Prime Minister",
@@ -11060,7 +11060,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "James Hacker was propelled along the corridors of power to the very pinnacle of politics - Number 10."
   },
   {
-    "id": "tv-196",
+    "id": "tt7908628",
     "type": "tv",
     "rank": 196,
     "title": "What We Do in the Shadows",
@@ -11123,7 +11123,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A look into the nightly lives of four vampires who have lived together on Staten Island for over a century."
   },
   {
-    "id": "tv-197",
+    "id": "tt0423731",
     "type": "tv",
     "rank": 197,
     "title": "Samurai Champloo",
@@ -11191,7 +11191,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Fuu, a waitress who works in a teahouse, rescues two master swordsmen, Mugen and Jin, from their execution to help her find the \"samurai who smells of sunflowers.\""
   },
   {
-    "id": "tv-198",
+    "id": "tt0280249",
     "type": "tv",
     "rank": 198,
     "title": "Dragon Ball",
@@ -11250,7 +11250,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Dragon Ball tells the tale of a young warrior by the name of Son Goku, a young peculiar boy with a tail who embarks on a quest to become stronger and learns of the Dragon Balls, when, once all 7 are gathered, grant any wish of choice."
   },
   {
-    "id": "tv-199",
+    "id": "tt1641384",
     "type": "tv",
     "rank": 199,
     "title": "Young Justice",
@@ -11320,7 +11320,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Teenage superheroes strive to prove themselves as members of the Justice League."
   },
   {
-    "id": "tv-200",
+    "id": "tt6763664",
     "type": "tv",
     "rank": 200,
     "title": "The Haunting of Hill House",
@@ -11373,7 +11373,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Flashing between past and present, a fractured family confronts haunting memories of their old home and the terrifying events that drove them from it."
   },
   {
-    "id": "tv-201",
+    "id": "tt9335498",
     "type": "tv",
     "rank": 201,
     "title": "Demon Slayer: Kimetsu no Yaiba",
@@ -11432,7 +11432,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A family is attacked by demons and only two members survive - Tanjiro and his sister Nezuko, who is turning into a demon slowly. Tanjiro sets out to become a demon slayer to avenge his family and cure his sister."
   },
   {
-    "id": "tv-202",
+    "id": "tt35495073",
     "type": "tv",
     "rank": 202,
     "title": "Heated Rivalry",
@@ -11482,7 +11482,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Two rival hockey stars at the top of their game face an unexpected challenge when they develop feelings for each other, complicating their careers and the sport's expectations."
   },
   {
-    "id": "tv-203",
+    "id": "tt4082744",
     "type": "tv",
     "rank": 203,
     "title": "Detectorists",
@@ -11526,7 +11526,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The lives of two eccentric metal detectorists, who spend their days plodding along ploughed tracks and open fields, hoping to disturb the tedium by unearthing the fortune of a lifetime."
   },
   {
-    "id": "tv-204",
+    "id": "tt0487831",
     "type": "tv",
     "rank": 204,
     "title": "The IT Crowd",
@@ -11572,7 +11572,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The comedic misadventures of Roy, Moss and their grifting supervisor Jen, a rag-tag team of IT support workers at a large corporation headed by a hotheaded yuppie."
   },
   {
-    "id": "tv-205",
+    "id": "tt13868972",
     "type": "tv",
     "rank": 205,
     "title": "Rocket Boys",
@@ -11625,7 +11625,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The story of two extraordinary men, Dr. Homi Jehangir Bhabha and Dr. Vikram Ambalal Sarabhai, who created history while building India's future."
   },
   {
-    "id": "tv-206",
+    "id": "tt0863046",
     "type": "tv",
     "rank": 206,
     "title": "Flight of the Conchords",
@@ -11684,7 +11684,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Bret and Jemaine are Flight of the Conchords, a folk-rock band from New Zealand living in New York City in search of stardom."
   },
   {
-    "id": "tv-207",
+    "id": "tt4158110",
     "type": "tv",
     "rank": 207,
     "title": "Mr. Robot",
@@ -11752,7 +11752,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Elliot, a brilliant but unstable cyber-security engineer and vigilante hacker, becomes a key figure in a complex game of global chaos when he and his shadowy allies try to take down the corrupt corporation his company is paid to protect."
   },
   {
-    "id": "tv-208",
+    "id": "tt6108262",
     "type": "tv",
     "rank": 208,
     "title": "Black Sun",
@@ -11818,7 +11818,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A historical fiction drama and thriller set in the turbulent period of the late 1920s in the Balkans as a place where high politics, local interests, capital and crime all merge together."
   },
   {
-    "id": "tv-209",
+    "id": "tt0278238",
     "type": "tv",
     "rank": 209,
     "title": "Samurai Jack",
@@ -11881,7 +11881,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A samurai, sent through time, fights to return home and save the world."
   },
   {
-    "id": "tv-210",
+    "id": "tt7120662",
     "type": "tv",
     "rank": 210,
     "title": "Derry Girls",
@@ -11924,7 +11924,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The personal exploits of a 16-year-old girl and her family and friends during the Troubles in the early 1990s in Northern Ireland."
   },
   {
-    "id": "tv-211",
+    "id": "tt3428912",
     "type": "tv",
     "rank": 211,
     "title": "Happy Valley",
@@ -11974,7 +11974,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Yorkshire-based crime drama centering on the personal and professional life of Police Sergeant Catherine Cawood."
   },
   {
-    "id": "tv-212",
+    "id": "tt9544034",
     "type": "tv",
     "rank": 212,
     "title": "The Family Man",
@@ -12034,7 +12034,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A working man from the National Investigation Agency tries to protect the nation from terrorism, but he also needs to keep his family safe from his secret job."
   },
   {
-    "id": "tv-213",
+    "id": "tt10048342",
     "type": "tv",
     "rank": 213,
     "title": "The Queen's Gambit",
@@ -12082,7 +12082,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Orphaned at the tender age of nine, prodigious introvert Beth Harmon discovers and masters the game of chess in 1960s USA. But child stardom comes at a price."
   },
   {
-    "id": "tv-214",
+    "id": "tt0237123",
     "type": "tv",
     "rank": 214,
     "title": "Coupling",
@@ -12126,7 +12126,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Six best friends talk about all aspects of sex and relationships on their never-ending quest to find true love."
   },
   {
-    "id": "tv-215",
+    "id": "tt5897304",
     "type": "tv",
     "rank": 215,
     "title": "Mob Psycho 100",
@@ -12187,7 +12187,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A psychic middle school boy tries to live a normal life and keep his growing powers under control, even though he constantly gets into trouble."
   },
   {
-    "id": "tv-216",
+    "id": "tt0129690",
     "type": "tv",
     "rank": 216,
     "title": "I'm Alan Partridge",
@@ -12236,7 +12236,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A failed television presenter, now presenting a programme on local radio desperately tries to revive his broadcasting career."
   },
   {
-    "id": "tv-217",
+    "id": "tt1534360",
     "type": "tv",
     "rank": 217,
     "title": "Ezel",
@@ -12284,7 +12284,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Betrayed by his trusted friends and the woman he loved, Ömer Uçar returns as Ezel to exact his vengeance."
   },
   {
-    "id": "tv-218",
+    "id": "tt20859920",
     "type": "tv",
     "rank": 218,
     "title": "Alchemy of Souls",
@@ -12333,7 +12333,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Set in a fictional country called Daeho, it is about the love and growth of young mages as they overcome their twisted fates due to a forbidden magic spell known as the \"alchemy of souls\", which allows souls to switch bodies."
   },
   {
-    "id": "tv-219",
+    "id": "tt12343534",
     "type": "tv",
     "rank": 219,
     "title": "Jujutsu Kaisen",
@@ -12392,7 +12392,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After swallowing a cursed relic, kindhearted teenager Yuji Itadori becomes host to the King of Curses and joins a secret school of sorcerers battling monsters born from humanity's darkest emotions."
   },
   {
-    "id": "tv-220",
+    "id": "tt0403778",
     "type": "tv",
     "rank": 220,
     "title": "Long Way Round",
@@ -12440,7 +12440,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Ewan McGregor and Charley Boorman embark on a grueling quest to motorbike from London to New York. Going east through Europe, Asia and then to Alaska, they experience different cultures and have to overcome the elements and adversity."
   },
   {
-    "id": "tv-221",
+    "id": "tt10590066",
     "type": "tv",
     "rank": 221,
     "title": "All Creatures Great & Small",
@@ -12500,7 +12500,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The heartwarming life and work of country vets in the 1930s and 1940s Yorkshire Dales, based on the beloved books by James Herriot."
   },
   {
-    "id": "tv-222",
+    "id": "tt4093826",
     "type": "tv",
     "rank": 222,
     "title": "Twin Peaks",
@@ -12548,7 +12548,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Picks up 25 years after the inhabitants of a quaint northwestern town are stunned when their homecoming queen is murdered."
   },
   {
-    "id": "tv-223",
+    "id": "tt5189670",
     "type": "tv",
     "rank": 223,
     "title": "Making a Murderer",
@@ -12594,7 +12594,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Filmed over a 10-year period, Steven Avery, a DNA exoneree who, while in the midst of exposing corruption in local law enforcement, finds himself the prime suspect in a grisly new crime."
   },
   {
-    "id": "tv-224",
+    "id": "tt1124373",
     "type": "tv",
     "rank": 224,
     "title": "Sons of Anarchy",
@@ -12657,7 +12657,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A biker struggles to balance being a father and being involved in an outlaw motorcycle club."
   },
   {
-    "id": "tv-225",
+    "id": "tt36988358",
     "type": "tv",
     "rank": 225,
     "title": "Takopi's Original Sin",
@@ -12710,7 +12710,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Takopi travels from his home of Happy Planet to spread happiness on Earth, but meets the unsmiling Shizuka. Her school friends and home life are causing her melancholic expression and pure hearted Takopi is determined to change things."
   },
   {
-    "id": "tv-226",
+    "id": "tt0187664",
     "type": "tv",
     "rank": 226,
     "title": "Spaced",
@@ -12754,7 +12754,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Friends Tim and Daisy, 20-something North Londoners with uncertain futures, must pretend to be a couple to live in the only apartment they can afford."
   },
   {
-    "id": "tv-227",
+    "id": "tt0163507",
     "type": "tv",
     "rank": 227,
     "title": "Whose Line Is It Anyway?",
@@ -12802,7 +12802,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Improvisational comedy competition show in which four members of the regular cast as comedians and often with guest appearances with other comedians and celebrities and members of the audience perform various comic games and sketches."
   },
   {
-    "id": "tv-228",
+    "id": "tt0988818",
     "type": "tv",
     "rank": 228,
     "title": "Gintama",
@@ -12856,7 +12856,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In an era where aliens have invaded and taken over feudal Tokyo, an unemployed samurai finds work however he can."
   },
   {
-    "id": "tv-229",
+    "id": "tt2100976",
     "type": "tv",
     "rank": 229,
     "title": "Impractical Jokers",
@@ -12918,7 +12918,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Q, Sal, Joe and Murr are real-life best friends who love challenging each other to the most outrageous dares and stunts ever caught on hidden camera."
   },
   {
-    "id": "tv-230",
+    "id": "tt0112159",
     "type": "tv",
     "rank": 230,
     "title": "Neon Genesis Evangelion",
@@ -12981,7 +12981,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In a post-cataclysmic future, reluctant teen Shinji Ikari is called by his estranged father to pilot an Evangelion for NERV, humanity's last defense against invading Angels threatening Tokyo-3."
   },
   {
-    "id": "tv-231",
+    "id": "tt27446493",
     "type": "tv",
     "rank": 231,
     "title": "Twinkling Watermelon",
@@ -13028,7 +13028,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "\"Sparkling Watermelon\" will tell the story of a boy living a double life between a model student and a band member who gets to time slip and meets his 18-year-old father. The two will build friendships there."
   },
   {
-    "id": "tv-232",
+    "id": "tt3895150",
     "type": "tv",
     "rank": 232,
     "title": "Your Lie in April",
@@ -13088,7 +13088,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A piano prodigy who lost his ability to play after suffering a traumatic event in his childhood is forced back into the spotlight by an eccentric girl with a secret of her own."
   },
   {
-    "id": "tv-233",
+    "id": "tt1513168",
     "type": "tv",
     "rank": 233,
     "title": "Through the Wormhole",
@@ -13147,7 +13147,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Morgan Freeman explores humanity's biggest questions: our composition, what preceded existence, if we're alone in the universe, and whether there's a creator--mysteries that have challenged our greatest minds."
   },
   {
-    "id": "tv-234",
+    "id": "tt1190634",
     "type": "tv",
     "rank": 234,
     "title": "The Boys",
@@ -13211,7 +13211,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A group of vigilantes set out to take down corrupt superheroes who abuse their superpowers."
   },
   {
-    "id": "tv-235",
+    "id": "tt0075537",
     "type": "tv",
     "rank": 235,
     "title": "Mind Your Language",
@@ -13254,7 +13254,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A diverse group of immigrants and foreigners learn English at an adult education school in London."
   },
   {
-    "id": "tv-236",
+    "id": "tt7278862",
     "type": "tv",
     "rank": 236,
     "title": "My Brilliant Friend",
@@ -13306,7 +13306,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A woman recounts the lifelong friendship and conflicts with a girl she met at primary school in Naples during the early 1950s."
   },
   {
-    "id": "tv-237",
+    "id": "tt0290988",
     "type": "tv",
     "rank": 237,
     "title": "Trailer Park Boys",
@@ -13366,7 +13366,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Three petty felons have a documentary made about their life in a trailer park."
   },
   {
-    "id": "tv-238",
+    "id": "tt1492966",
     "type": "tv",
     "rank": 238,
     "title": "Louie",
@@ -13415,7 +13415,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The life of Louie C.K., a divorced comedian living in New York with two kids."
   },
   {
-    "id": "tv-239",
+    "id": "tt3526078",
     "type": "tv",
     "rank": 239,
     "title": "Schitt's Creek",
@@ -13477,7 +13477,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "After being a victim of fraud, Johnny Rose and his family go from extremely wealthy to penniless overnight. The only asset left to them is a small, unsophisticated town: Schitt's Creek. They relocate there. Culture shock ensues."
   },
   {
-    "id": "tv-240",
+    "id": "tt1877368",
     "type": "tv",
     "rank": 240,
     "title": "The Great British Baking Show",
@@ -13531,7 +13531,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Bakers attempt three challenges each week trying to impress the judges enough to go through to the next round and eventually are crowned Britain's best amateur baker."
   },
   {
-    "id": "tv-241",
+    "id": "tt0290978",
     "type": "tv",
     "rank": 241,
     "title": "The Office",
@@ -13577,7 +13577,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The story of an office that faces closure when the company decides to downsize its branches. A documentary film crew follow staff and the manager David Brent as they continue their daily lives."
   },
   {
-    "id": "tv-242",
+    "id": "tt26743760",
     "type": "tv",
     "rank": 242,
     "title": "The Apothecary Diaries",
@@ -13639,7 +13639,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A young maiden is kidnapped and sold into servitude at the emperor's palace, where she secretly employs her pharmacist skills with the help of the head eunuch to unravel medical mysteries in the inner court."
   },
   {
-    "id": "tv-243",
+    "id": "tt4236770",
     "type": "tv",
     "rank": 243,
     "title": "Yellowstone",
@@ -13695,7 +13695,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "A ranching family in Montana faces off against others encroaching on their land."
   },
   {
-    "id": "tv-244",
+    "id": "tt0118273",
     "type": "tv",
     "rank": 244,
     "title": "Brass Eye",
@@ -13748,7 +13748,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Controversial spoof of current affairs television, and the role of celebrity in the UK."
   },
   {
-    "id": "tv-245",
+    "id": "tt0373732",
     "type": "tv",
     "rank": 245,
     "title": "The Boondocks",
@@ -13812,7 +13812,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Brothers Huey and Riley Freeman experience a culture clash when they leave Chicago to move in with their grandfather in the suburbs."
   },
   {
-    "id": "tv-246",
+    "id": "tt2359704",
     "type": "tv",
     "rank": 246,
     "title": "JoJo's Bizarre Adventure",
@@ -13880,7 +13880,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The story of the Joestar family, who are possessed with intense psychic strength, and the adventures each member encounters throughout their lives."
   },
   {
-    "id": "tv-247",
+    "id": "tt3230854",
     "type": "tv",
     "rank": 247,
     "title": "The Expanse",
@@ -13943,7 +13943,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "The disappearance of rich-girl-turned-political-activist links the lives of a Ceres detective, an accidental ship captain and U.N. politician. Amidst political tension between Earth, Mars and the Belt, they unravel the greatest conspiracy."
   },
   {
-    "id": "tv-248",
+    "id": "tt12074628",
     "type": "tv",
     "rank": 248,
     "title": "Smiling Friends",
@@ -14001,7 +14001,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "In a colorful yet bizarre world, the employees at a small firm dedicated to making its customers smile discover that their jobs are rarely as simple as they seem."
   },
   {
-    "id": "tv-249",
+    "id": "tt2575988",
     "type": "tv",
     "rank": 249,
     "title": "Silicon Valley",
@@ -14062,7 +14062,7 @@ export const TOP_250_SHOWS: MediaItem[] = [
     "synopsis": "Follows the struggle of Richard Hendricks, a Silicon Valley engineer trying to build his own company called Pied Piper."
   },
   {
-    "id": "tv-250",
+    "id": "tt0310455",
     "type": "tv",
     "rank": 250,
     "title": "Foyle's War",

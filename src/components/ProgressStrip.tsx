@@ -76,9 +76,15 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
           className="mt-5 grid grid-cols-3 gap-4 sm:gap-6 max-w-lg"
         >
           <div>
-            <dt className="text-xs text-[#858894]">Time logged</dt>
+            <dt className="text-xs text-[#858894]">
+              {mediaType === 'tv' ? 'Episodes logged' : 'Time logged'}
+            </dt>
             <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
-              {formatTotalHours(summary.totalMinutesWatched)}
+              {mediaType === 'tv'
+                ? summary.episodesLogged > 0
+                  ? `${summary.episodesLogged} ep · ${formatTotalHours(summary.totalMinutesWatched)}`
+                  : '0 ep'
+                : formatTotalHours(summary.totalMinutesWatched)}
             </dd>
           </div>
           <div>

@@ -19,8 +19,9 @@
         },
         "photoURL": {
           "type": "string",
-          "description": "Optional profile avatar URL from the sign-in provider.",
-          "maxLength": 500
+          "description": "Optional HTTP(S) profile avatar URL from the sign-in provider (or empty string).",
+          "maxLength": 500,
+          "pattern": "^(|https?://.*)$"
         },
         "createdAt": {
           "type": "string",
@@ -49,10 +50,10 @@
         },
         "mediaId": {
           "type": "string",
-          "description": "Catalog identifier matching movie-001..250 or tv-001..250.",
-          "minLength": 6,
-          "maxLength": 16,
-          "pattern": "^(movie|tv)-[0-9]{3}$"
+          "description": "Immutable IMDb title identifier matching ^tt[0-9]{7,10}$ (e.g. tt0111161).",
+          "minLength": 9,
+          "maxLength": 12,
+          "pattern": "^tt[0-9]{7,10}$"
         },
         "watched": {
           "type": "boolean",

@@ -57,21 +57,29 @@ test('firestore.rules and firebase-blueprint.json stay synchronized on UserProfi
   assert.match(rulesText, /incoming\(\)\.createdAt == existing\(\)\.createdAt/);
   assert.match(rulesText, /incoming\(\)\.updatedAt == request\.time/);
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
+  assert.match(rulesText, /data\.photoURL == '' \|\| data\.photoURL\.matches\('\^https\?:\/\/\.\*'\)/);
+  assert.match(rulesText, /mediaId\.matches\('\^tt\[0-9\]\{7,10\}\$'\)/);
+
+  // entries allow delete intentionally omits parentUserExists so orphaned docs can always be cleaned up
+  const deleteMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow delete:([^;]+);/);
+  assert.ok(deleteMatch, 'entries allow delete rule must exist');
+  assert.doesNotMatch(deleteMatch[1], /parentUserExists/);
 });
 
-test('ID validators reject Dirty Dozen traversal, injection, and invalid catalog IDs', () => {
+test('ID validators reject Dirty Dozen traversal, injection, and non-IMDb catalog IDs', () => {
   assert.equal(isValidUid('user_abc-123'), true);
   assert.equal(isValidUid(''), false);
   assert.equal(isValidUid('../admin'), false);
   assert.equal(isValidUid('user/nested'), false);
   assert.equal(isValidUid('a'.repeat(129)), false);
 
-  assert.equal(isValidMediaId('movie-001'), true);
-  assert.equal(isValidMediaId('tv-250'), true);
-  assert.equal(isValidMediaId('anime-001'), false);
-  assert.equal(isValidMediaId('movie-12'), false);
-  assert.equal(isValidMediaId('movie-1234'), false);
-  assert.equal(isValidMediaId('../movie-001'), false);
+  assert.equal(isValidMediaId('tt0111161'), true);
+  assert.equal(isValidMediaId('tt1234567890'), true);
+  assert.equal(isValidMediaId('movie-001'), false);
+  assert.equal(isValidMediaId('tv-250'), false);
+  assert.equal(isValidMediaId('tt123456'), false);
+  assert.equal(isValidMediaId('tt12345678901'), false);
+  assert.equal(isValidMediaId('../tt0111161'), false);
 });
 
 test('sanitizeUserProfileFields enforces bounds and strips non-http(s) photo URLs', () => {

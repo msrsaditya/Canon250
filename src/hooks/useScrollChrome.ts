@@ -17,7 +17,8 @@ export function useScrollChrome({
   forceVisible = false,
   resetKey,
 }: UseScrollChromeOptions = {}) {
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const isMobile = !isDesktop;
   const [chromeVisible, setChromeVisible] = useState(true);
   const [showBackToTop, setShowBackToTop] = useState(false);
 

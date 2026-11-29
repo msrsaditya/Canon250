@@ -113,7 +113,7 @@ test('100% exact field-by-field parity with authoritative IMDb Top 250 Movies CS
   const seenImdbIds = new Set<string>();
   rows.forEach((r, i) => {
     const item = TOP_250_MOVIES[i];
-    assert.equal(item.id, `movie-${String(i + 1).padStart(3, '0')}`);
+    assert.equal(item.id, r.imdb_id);
     assert.equal(item.type, 'movie');
     assert.equal(item.rank, Number(r.rank));
     assert.equal(item.title, r.title);
@@ -153,7 +153,7 @@ test('100% exact field-by-field parity with authoritative IMDb Top 250 TV Shows 
   const seenImdbIds = new Set<string>();
   rows.forEach((r, i) => {
     const item = TOP_250_SHOWS[i];
-    assert.equal(item.id, `tv-${String(i + 1).padStart(3, '0')}`);
+    assert.equal(item.id, r.imdb_id);
     assert.equal(item.type, 'tv');
     assert.equal(item.rank, Number(r.rank));
     assert.equal(item.title, r.title);
@@ -266,6 +266,27 @@ test('filterAndSortItems supports query across CSV metadata, status, genre, deca
   // Unlisted TV runtimes (null) must sort last
   assert.equal(tvShortest[tvShortest.length - 1].runtimeMins, null);
   assert.ok(tvShortest[0].runtimeMins !== null);
+
+  // Short numeric query "1" must match rank #1 / titles with "1", NOT every 19xx film
+  const searchShortNum = filterAndSortItems(TOP_250_MOVIES, state, {
+    query: '1',
+    status: 'all',
+    genre: 'all',
+    decade: 'all',
+    sort: 'rank-asc',
+  });
+  assert.ok(searchShortNum.length < 25, `Expected short numeric query "1" to stay focused, got ${searchShortNum.length}`);
+  assert.equal(searchShortNum[0].rank, 1);
+
+  // 4-digit year query "1994" still matches 1994 titles
+  const searchYear = filterAndSortItems(TOP_250_MOVIES, state, {
+    query: '1994',
+    status: 'all',
+    genre: 'all',
+    decade: 'all',
+    sort: 'rank-asc',
+  });
+  assert.ok(searchYear.some((m) => m.title === 'The Shawshank Redemption'));
 });
 
 test('computeListSummary and computeInsights calculate accurate percentages and taste delta', () => {
@@ -292,6 +313,19 @@ test('computeListSummary and computeInsights calculate accurate percentages and 
   assert.equal(insights.combined.watched, 1);
   assert.equal(insights.topFavorites.length, 1);
   assert.equal(insights.topFavorites[0].item.id, shawshank.id);
+
+  // TV watch time is computed strictly from logged episodes (no fabricated 1-episode fallback)
+  const breakingBad = TOP_250_SHOWS[0];
+  let tvState = toggleWatched(createEmptyTrackerState(), breakingBad);
+  const tvZeroEps = computeListSummary(TOP_250_SHOWS, tvState);
+  assert.equal(tvZeroEps.watched, 1);
+  assert.equal(tvZeroEps.episodesLogged, 0);
+  assert.equal(tvZeroEps.totalMinutesWatched, 0);
+
+  tvState = updateEntryDetails(tvState, breakingBad, { episodesWatched: 10 });
+  const tvTenEps = computeListSummary(TOP_250_SHOWS, tvState);
+  assert.equal(tvTenEps.episodesLogged, 10);
+  assert.equal(tvTenEps.totalMinutesWatched, 10 * (breakingBad.runtimeMins ?? 0));
 });
 
 test('pickNextCandidates excludes watched titles and respects criteria', () => {
@@ -316,7 +350,7 @@ test('pickNextCandidates excludes watched titles and respects criteria', () => {
   }
 });
 
-test('JSON backup round-trip and malformed input rejection', () => {
+test('JSON backup round-trip, legacy key migration, and malformed input rejection', () => {
   let state = createEmptyTrackerState();
   state = toggleWatched(state, TOP_250_MOVIES[0]);
   state = setPersonalRating(state, TOP_250_MOVIES[0].id, 10);
@@ -324,7 +358,41 @@ test('JSON backup round-trip and malformed input rejection', () => {
   const parsed = parseImportedTrackerState(json);
   assert.equal(parsed.error, null);
   assert.ok(parsed.state);
-  assert.equal(parsed.state.entries['movie-001'].personalRating, 10);
+  assert.equal(parsed.state.entries[TOP_250_MOVIES[0].imdbId].personalRating, 10);
+
+  // Legacy rank-coupled backup keys migrate seamlessly to immutable IMDb IDs
+  const legacyBackup = JSON.stringify({
+    version: 1,
+    entries: {
+      'movie-001': {
+        watched: true,
+        watchlist: false,
+        personalRating: 9,
+        watchedDate: '2026-10-01',
+        rewatchCount: 2,
+        episodesWatched: 0,
+        notes: 'Timeless classic',
+        updatedAt: '2026-10-01T00:00:00.000Z',
+      },
+      'tv-001': {
+        watched: false,
+        watchlist: true,
+        personalRating: null,
+        watchedDate: null,
+        rewatchCount: 0,
+        episodesWatched: 5,
+        notes: '',
+        updatedAt: '2026-10-01T00:00:00.000Z',
+      },
+    },
+  });
+  const migrated = parseImportedTrackerState(legacyBackup);
+  assert.equal(migrated.error, null);
+  assert.ok(migrated.state);
+  assert.equal(migrated.state.entries['tt0111161']?.personalRating, 9);
+  assert.equal(migrated.state.entries['tt0111161']?.notes, 'Timeless classic');
+  assert.equal(migrated.state.entries['tt0903747']?.episodesWatched, 5);
+  assert.equal(migrated.state.entries['movie-001'], undefined);
 
   const invalid = parseImportedTrackerState('{not valid json');
   assert.equal(invalid.state, null);
@@ -453,32 +521,41 @@ test('updateEntryDetails clamps notes and rewatchCount and auto-watches on watch
   assert.equal(state.entries[movie.id].watchedDate, '2026-10-15');
 });
 
-test('mergeTrackerStates prefers newer updatedAt and skips inactive cloud ghost entries', () => {
+test('mergeTrackerStates performs field-level preservation without wiping cloud notes or ratings', () => {
   const movieA = TOP_250_MOVIES[0];
   const movieB = TOP_250_MOVIES[1];
   const movieC = TOP_250_MOVIES[2];
+  const movieD = TOP_250_MOVIES[3];
   const older = new Date('2026-11-01T10:00:00.000Z');
   const newer = new Date('2026-11-29T10:00:00.000Z');
 
-  // Local has newer movieA, local-only movieB, and older movieC
+  // Local has newer movieA, local-only movieB, older movieC, and newer watchlist-only movieD
   let local = createEmptyTrackerState();
   local = toggleWatched(local, movieA, newer);
   local = setPersonalRating(local, movieA.id, 10, newer);
   local = toggleWatchlist(local, movieB, newer);
   local = toggleWatched(local, movieC, older);
+  local = toggleWatchlist(local, movieD, newer);
 
-  // Cloud has older ghost/unwatched movieA and newer movieC with rating 8
+  // Cloud has older unwatched ghost movieA, newer movieC (rating 8), and older movieD with rich notes + rating
   let cloud = createEmptyTrackerState();
   cloud = toggleWatched(cloud, movieA, older);
   cloud = toggleWatched(cloud, movieA, older); // unwatched ghost (inactive)
   cloud = toggleWatched(cloud, movieC, newer);
   cloud = setPersonalRating(cloud, movieC.id, 8, newer);
+  cloud = toggleWatched(cloud, movieD, older);
+  cloud = setPersonalRating(cloud, movieD.id, 9, older);
+  cloud = updateEntryDetails(cloud, movieD, { notes: 'Saw in 70mm IMAX' }, older);
 
   const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(local, cloud);
   assert.equal(mergedCount, 2);
   assert.ok(entriesToUpload[movieA.id]);
   assert.ok(entriesToUpload[movieB.id]);
   assert.equal(entriesToUpload[movieC.id], undefined);
+  // Movie D: cloud's watched=true, rating=9, notes='Saw in 70mm IMAX' must NEVER be wiped by local watchlist toggle
+  assert.equal(mergedEntries[movieD.id].watched, true);
+  assert.equal(mergedEntries[movieD.id].personalRating, 9);
+  assert.equal(mergedEntries[movieD.id].notes, 'Saw in 70mm IMAX');
   assert.equal(mergedEntries[movieA.id].personalRating, 10);
   assert.equal(mergedEntries[movieB.id].watchlist, true);
   assert.equal(mergedEntries[movieC.id].personalRating, 8);

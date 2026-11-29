@@ -14,7 +14,8 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, testConnection } from '../firebase';
+import { db } from '../firebase';
+import { resolveCanonicalMediaId } from '../data/catalog';
 import type { TrackerState, UserEntry } from '../types/media';
 import { OperationType, handleFirestoreError } from '../utils/firestoreErrors';
 import {
@@ -29,6 +30,9 @@ const BATCH_LIMIT = 400;
 /** Per-document write queue to eliminate rapid-write setDoc/updateDoc race conditions. */
 const entryWriteQueues = new Map<string, Promise<void>>();
 
+/** Per-UID lock to serialize bulk batch writes against single-entry writes. */
+const uidBatchLocks = new Map<string, Promise<void>>();
+
 function getErrorCode(error: unknown): string {
   if (error && typeof error === 'object' && 'code' in error) {
     return String((error as { code: unknown }).code);
@@ -36,9 +40,29 @@ function getErrorCode(error: unknown): string {
   return '';
 }
 
-function enqueueEntryWrite(key: string, task: () => Promise<void>): Promise<void> {
-  const previous = entryWriteQueues.get(key) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(task);
+function waitForPendingEntryWrites(uid: string): Promise<void> {
+  const prefix = `${uid}/`;
+  const pending: Promise<void>[] = [];
+  for (const [key, promise] of entryWriteQueues.entries()) {
+    if (key.startsWith(prefix)) {
+      pending.push(promise.catch(() => undefined));
+    }
+  }
+  return pending.length > 0 ? Promise.all(pending).then(() => undefined) : Promise.resolve();
+}
+
+function enqueueEntryWrite(
+  uid: string,
+  mediaId: string,
+  task: () => Promise<void>,
+): Promise<void> {
+  const key = `${uid}/${mediaId}`;
+  const previousDoc = entryWriteQueues.get(key) ?? Promise.resolve();
+  const activeBatch = uidBatchLocks.get(uid) ?? Promise.resolve();
+  const next = Promise.all([
+    previousDoc.catch(() => undefined),
+    activeBatch.catch(() => undefined),
+  ]).then(task);
   const cleanup = next.finally(() => {
     if (entryWriteQueues.get(key) === cleanup) {
       entryWriteQueues.delete(key);
@@ -46,6 +70,25 @@ function enqueueEntryWrite(key: string, task: () => Promise<void>): Promise<void
   });
   entryWriteQueues.set(key, cleanup);
   return next;
+}
+
+function runWithUidBatchLock<T>(uid: string, task: () => Promise<T>): Promise<T> {
+  const previousBatch = uidBatchLocks.get(uid) ?? Promise.resolve();
+  const run = previousBatch
+    .catch(() => undefined)
+    .then(() => waitForPendingEntryWrites(uid))
+    .then(task);
+  const settled = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  const cleanup = settled.finally(() => {
+    if (uidBatchLocks.get(uid) === cleanup) {
+      uidBatchLocks.delete(uid);
+    }
+  });
+  uidBatchLocks.set(uid, cleanup);
+  return run;
 }
 
 function formatTimestampToIso(value: unknown): string {
@@ -65,7 +108,6 @@ function formatTimestampToIso(value: unknown): string {
 
 export async function ensureUserProfile(user: User): Promise<void> {
   if (!isValidUid(user.uid)) return;
-  void testConnection();
 
   const path = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
@@ -143,8 +185,11 @@ export function subscribeUserEntries(
       const cloudIds = new Set<string>();
 
       snapshot.forEach((docSnap) => {
-        const mediaId = docSnap.id;
-        if (!isValidMediaId(mediaId)) return;
+        const rawId = docSnap.id;
+        const canonicalId = resolveCanonicalMediaId(rawId);
+        if (!canonicalId || !isValidMediaId(canonicalId)) return;
+
+        const isCanonicalDoc = rawId === canonicalId;
         const data = docSnap.data();
         const sanitized = sanitizeTrackerEntryFields({
           watched: Boolean(data.watched),
@@ -160,11 +205,16 @@ export function subscribeUserEntries(
           notes: typeof data.notes === 'string' ? data.notes : '',
         });
 
-        cloudIds.add(mediaId);
-        entries[mediaId] = {
-          ...sanitized,
-          updatedAt: formatTimestampToIso(data.updatedAt),
-        };
+        if (isCanonicalDoc) {
+          cloudIds.add(canonicalId);
+        }
+        // Prefer canonical IMDb-ID document over any legacy rank-keyed document
+        if (isCanonicalDoc || !entries[canonicalId]) {
+          entries[canonicalId] = {
+            ...sanitized,
+            updatedAt: formatTimestampToIso(data.updatedAt),
+          };
+        }
       });
 
       onData({ version: 1, entries }, cloudIds);
@@ -205,9 +255,8 @@ export async function saveEntryToFirestore(
   if (!isValidUid(uid) || !isValidMediaId(mediaId)) return 'noop';
 
   let outcome: 'saved' | 'deleted' | 'noop' = 'noop';
-  const queueKey = `${uid}/${mediaId}`;
 
-  await enqueueEntryWrite(queueKey, async () => {
+  await enqueueEntryWrite(uid, mediaId, async () => {
     const path = `users/${uid}/entries/${mediaId}`;
     const entryRef = doc(db, 'users', uid, 'entries', mediaId);
     const sanitized = sanitizeTrackerEntryFields(entry);
@@ -291,55 +340,59 @@ export async function syncEntriesBatchToFirestore(
 ): Promise<number> {
   if (!isValidUid(uid)) return 0;
 
-  const validPairs = Object.entries(entries).filter(
-    ([mediaId, entry]) =>
-      isValidMediaId(mediaId) &&
-      (hasTrackedActivity(entry) || existingCloudIds.has(mediaId)),
-  );
-
-  if (validPairs.length === 0) return 0;
-
-  const path = `users/${uid}/entries`;
-  try {
-    for (let i = 0; i < validPairs.length; i += BATCH_LIMIT) {
-      const chunk = validPairs.slice(i, i + BATCH_LIMIT);
-      const batch = writeBatch(db);
-
-      for (const [mediaId, entry] of chunk) {
-        const entryRef = doc(db, 'users', uid, 'entries', mediaId);
+  return runWithUidBatchLock(uid, async () => {
+    const prepared = Object.entries(entries)
+      .filter(([mediaId]) => isValidMediaId(mediaId))
+      .map(([mediaId, entry]) => {
         const sanitized = sanitizeTrackerEntryFields(entry);
-        if (!hasTrackedActivity({ ...sanitized, updatedAt: entry.updatedAt })) {
-          batch.delete(entryRef);
-        } else if (existingCloudIds.has(mediaId)) {
-          batch.update(entryRef, {
-            ...sanitized,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.set(entryRef, {
-            ownerId: uid,
-            mediaId,
-            ...sanitized,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        const active = hasTrackedActivity({ ...sanitized, updatedAt: entry.updatedAt });
+        return { mediaId, sanitized, active };
+      })
+      .filter(({ mediaId, active }) => active || existingCloudIds.has(mediaId));
+
+    if (prepared.length === 0) return 0;
+
+    const path = `users/${uid}/entries`;
+    try {
+      for (let i = 0; i < prepared.length; i += BATCH_LIMIT) {
+        const chunk = prepared.slice(i, i + BATCH_LIMIT);
+        const batch = writeBatch(db);
+
+        for (const { mediaId, sanitized, active } of chunk) {
+          const entryRef = doc(db, 'users', uid, 'entries', mediaId);
+          if (!active) {
+            batch.delete(entryRef);
+          } else if (existingCloudIds.has(mediaId)) {
+            batch.update(entryRef, {
+              ...sanitized,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(entryRef, {
+              ownerId: uid,
+              mediaId,
+              ...sanitized,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        await batch.commit();
+
+        for (const { mediaId, active } of chunk) {
+          if (active) {
+            existingCloudIds.add(mediaId);
+          } else {
+            existingCloudIds.delete(mediaId);
+          }
         }
       }
-
-      await batch.commit();
-
-      for (const [mediaId, entry] of chunk) {
-        if (hasTrackedActivity(entry)) {
-          existingCloudIds.add(mediaId);
-        } else {
-          existingCloudIds.delete(mediaId);
-        }
-      }
+      return prepared.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
     }
-    return validPairs.length;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+  });
 }
 
 /**
@@ -353,96 +406,109 @@ export async function replaceCloudEntries(
 ): Promise<number> {
   if (!isValidUid(uid)) return 0;
 
-  const activeImported = Object.entries(importedEntries).filter(
-    ([mediaId, entry]) => isValidMediaId(mediaId) && hasTrackedActivity(entry),
-  );
-  const importedIdSet = new Set(activeImported.map(([id]) => id));
+  return runWithUidBatchLock(uid, async () => {
+    const activeImported = Object.entries(importedEntries)
+      .filter(([mediaId]) => isValidMediaId(mediaId))
+      .map(([mediaId, entry]) => {
+        const sanitized = sanitizeTrackerEntryFields(entry);
+        const active = hasTrackedActivity({ ...sanitized, updatedAt: entry.updatedAt });
+        return { mediaId, sanitized, active };
+      })
+      .filter((item) => item.active);
 
-  const idsToDelete = Array.from(existingCloudIds).filter(
-    (id) => isValidMediaId(id) && !importedIdSet.has(id),
-  );
+    const importedIdSet = new Set(activeImported.map((item) => item.mediaId));
 
-  type BatchOp =
-    | { kind: 'delete'; mediaId: string }
-    | { kind: 'upsert'; mediaId: string; entry: UserEntry };
+    const idsToDelete = Array.from(existingCloudIds).filter(
+      (id) => isValidMediaId(id) && !importedIdSet.has(id),
+    );
 
-  const ops: BatchOp[] = [
-    ...idsToDelete.map((mediaId): BatchOp => ({ kind: 'delete', mediaId })),
-    ...activeImported.map(
-      ([mediaId, entry]): BatchOp => ({ kind: 'upsert', mediaId, entry }),
-    ),
-  ];
+    type BatchOp =
+      | { kind: 'delete'; mediaId: string }
+      | {
+          kind: 'upsert';
+          mediaId: string;
+          sanitized: ReturnType<typeof sanitizeTrackerEntryFields>;
+        };
 
-  if (ops.length === 0) return 0;
+    const ops: BatchOp[] = [
+      ...idsToDelete.map((mediaId): BatchOp => ({ kind: 'delete', mediaId })),
+      ...activeImported.map(
+        ({ mediaId, sanitized }): BatchOp => ({ kind: 'upsert', mediaId, sanitized }),
+      ),
+    ];
 
-  const path = `users/${uid}/entries`;
-  try {
-    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
-      const chunk = ops.slice(i, i + BATCH_LIMIT);
-      const batch = writeBatch(db);
+    if (ops.length === 0) return 0;
 
-      for (const op of chunk) {
-        const entryRef = doc(db, 'users', uid, 'entries', op.mediaId);
-        if (op.kind === 'delete') {
-          batch.delete(entryRef);
-        } else {
-          const sanitized = sanitizeTrackerEntryFields(op.entry);
-          if (existingCloudIds.has(op.mediaId)) {
+    const path = `users/${uid}/entries`;
+    try {
+      for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+        const chunk = ops.slice(i, i + BATCH_LIMIT);
+        const batch = writeBatch(db);
+
+        for (const op of chunk) {
+          const entryRef = doc(db, 'users', uid, 'entries', op.mediaId);
+          if (op.kind === 'delete') {
+            batch.delete(entryRef);
+          } else if (existingCloudIds.has(op.mediaId)) {
             batch.update(entryRef, {
-              ...sanitized,
+              ...op.sanitized,
               updatedAt: serverTimestamp(),
             });
           } else {
             batch.set(entryRef, {
               ownerId: uid,
               mediaId: op.mediaId,
-              ...sanitized,
+              ...op.sanitized,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
           }
         }
-      }
 
-      await batch.commit();
+        await batch.commit();
 
-      for (const op of chunk) {
-        if (op.kind === 'delete') {
-          existingCloudIds.delete(op.mediaId);
-        } else {
-          existingCloudIds.add(op.mediaId);
+        for (const op of chunk) {
+          if (op.kind === 'delete') {
+            existingCloudIds.delete(op.mediaId);
+          } else {
+            existingCloudIds.add(op.mediaId);
+          }
         }
       }
-    }
 
-    return activeImported.length;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
+      return activeImported.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  });
 }
 
 export async function clearAllCloudEntries(
   uid: string,
   existingCloudIds: Set<string>,
 ): Promise<void> {
-  if (!isValidUid(uid) || existingCloudIds.size === 0) return;
+  if (!isValidUid(uid)) return;
 
-  const ids = Array.from(existingCloudIds).filter((id) => isValidMediaId(id));
-  const path = `users/${uid}/entries`;
+  return runWithUidBatchLock(uid, async () => {
+    if (existingCloudIds.size === 0) return;
 
-  try {
-    for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
-      const chunk = ids.slice(i, i + BATCH_LIMIT);
-      const batch = writeBatch(db);
-      for (const mediaId of chunk) {
-        batch.delete(doc(db, 'users', uid, 'entries', mediaId));
+    const ids = Array.from(existingCloudIds).filter((id) => isValidMediaId(id));
+    const path = `users/${uid}/entries`;
+
+    try {
+      for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+        const chunk = ids.slice(i, i + BATCH_LIMIT);
+        const batch = writeBatch(db);
+        for (const mediaId of chunk) {
+          batch.delete(doc(db, 'users', uid, 'entries', mediaId));
+        }
+        await batch.commit();
+        for (const mediaId of chunk) {
+          existingCloudIds.delete(mediaId);
+        }
       }
-      await batch.commit();
-      for (const mediaId of chunk) {
-        existingCloudIds.delete(mediaId);
-      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  });
 }

@@ -14,11 +14,12 @@ interface InsightsViewProps {
   insights: InsightsSummary;
   trackerState: TrackerState;
   isAuthenticated: boolean;
+  cloudReady: boolean;
   userEmail: string | null;
   onOpenAccount: () => void;
   onOpenDetail: (item: MediaItem, tab?: 'overview' | 'log') => void;
-  onImportState: (next: TrackerState) => void;
-  onClearAll: () => void;
+  onImportState: (next: TrackerState) => Promise<boolean>;
+  onClearAll: () => Promise<boolean>;
 }
 
 type InsightsSectionTab = 'coverage' | 'ratings';
@@ -27,6 +28,7 @@ export function InsightsView({
   insights,
   trackerState,
   isAuthenticated,
+  cloudReady,
   userEmail,
   onOpenAccount,
   onOpenDetail,
@@ -40,6 +42,8 @@ export function InsightsView({
     text: string;
   } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [busyAction, setBusyAction] = useState<'import' | 'clear' | null>(null);
+  const cloudMutationBlocked = isAuthenticated && !cloudReady;
 
   const handleExport = () => {
     const json = serializeTrackerState(trackerState);
@@ -58,22 +62,31 @@ export function InsightsView({
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setBusyAction('import');
     try {
       const text = await file.text();
       const { state, error } = parseImportedTrackerState(text);
       if (error || !state) {
         setImportMessage({ kind: 'error', text: error ?? 'Invalid backup file.' });
       } else {
-        onImportState(state);
-        const count = Object.values(state.entries).filter((en) => en.watched).length;
-        setImportMessage({
-          kind: 'success',
-          text: `Imported tracker backup (${count} watched titles restored).`,
-        });
+        const ok = await onImportState(state);
+        if (ok) {
+          const count = Object.values(state.entries).filter((en) => en.watched).length;
+          setImportMessage({
+            kind: 'success',
+            text: `Imported tracker backup (${count} watched titles restored).`,
+          });
+        } else {
+          setImportMessage({
+            kind: 'error',
+            text: 'Could not sync imported backup to cloud. Your previous cloud archive was preserved.',
+          });
+        }
       }
     } catch {
       setImportMessage({ kind: 'error', text: 'Could not read selected file.' });
     } finally {
+      setBusyAction(null);
       e.target.value = '';
     }
   };
@@ -116,11 +129,12 @@ export function InsightsView({
           />
           <button
             type="button"
+            disabled={busyAction !== null || cloudMutationBlocked}
             onClick={() => fileInputRef.current?.click()}
-            className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-transparent text-[#D6D6D2] border border-[#252935] hover:border-[#494F62] hover:text-white rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-transparent text-[#D6D6D2] border border-[#252935] hover:border-[#494F62] hover:text-white disabled:opacity-50 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Import JSON</span>
+            <span>{busyAction === 'import' ? 'Importing…' : 'Import JSON'}</span>
           </button>
         </div>
       </section>
@@ -189,7 +203,10 @@ export function InsightsView({
             </div>
           </div>
           <p className="mt-3 text-xs text-[#858894] font-mono tabular-nums">
-            {formatTotalHours(insights.shows.totalMinutesWatched)} logged · {insights.shows.watchlist} queued
+            {insights.shows.episodesLogged > 0
+              ? `${insights.shows.episodesLogged} ep (${formatTotalHours(insights.shows.totalMinutesWatched)})`
+              : '0 ep logged'}{' '}
+            · {insights.shows.watchlist} queued
           </p>
         </div>
 
@@ -440,8 +457,9 @@ export function InsightsView({
           {!confirmClear ? (
             <button
               type="button"
+              disabled={busyAction !== null || cloudMutationBlocked}
               onClick={() => setConfirmClear(true)}
-              className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-transparent text-[#FCA5A5] border border-[#442529] hover:bg-[#241517] rounded-md transition-colors cursor-pointer"
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-transparent text-[#FCA5A5] border border-[#442529] hover:bg-[#241517] disabled:opacity-50 rounded-md transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Clear All Progress</span>
@@ -450,22 +468,36 @@ export function InsightsView({
             <div className="inline-flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  onClearAll();
-                  setConfirmClear(false);
-                  setImportMessage({
-                    kind: 'success',
-                    text: 'Cleared all tracked entries. Starting from 0 / 500.',
-                  });
+                disabled={busyAction !== null || cloudMutationBlocked}
+                onClick={async () => {
+                  setBusyAction('clear');
+                  try {
+                    const ok = await onClearAll();
+                    setConfirmClear(false);
+                    if (ok) {
+                      setImportMessage({
+                        kind: 'success',
+                        text: 'Cleared all tracked entries. Starting from 0 / 500.',
+                      });
+                    } else {
+                      setImportMessage({
+                        kind: 'error',
+                        text: 'Could not clear cloud progress. Your existing entries were restored.',
+                      });
+                    }
+                  } finally {
+                    setBusyAction(null);
+                  }
                 }}
-                className="min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold bg-[#DC2626] text-white hover:bg-[#EF4444] rounded-md cursor-pointer"
+                className="min-h-[42px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold bg-[#DC2626] text-white hover:bg-[#EF4444] disabled:opacity-60 rounded-md cursor-pointer"
               >
-                Confirm Clear All
+                {busyAction === 'clear' ? 'Clearing…' : 'Confirm Clear All'}
               </button>
               <button
                 type="button"
+                disabled={busyAction !== null}
                 onClick={() => setConfirmClear(false)}
-                className="min-h-[42px] sm:min-h-0 px-3 py-2 text-xs font-medium text-[#8E919E] hover:text-white cursor-pointer"
+                className="min-h-[42px] sm:min-h-0 px-3 py-2 text-xs font-medium text-[#8E919E] hover:text-white disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>

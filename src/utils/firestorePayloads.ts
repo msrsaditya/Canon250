@@ -8,7 +8,7 @@ export const MAX_REWATCH_COUNT = 99;
 export const MAX_EPISODES_WATCHED = 2000;
 
 export const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
-export const MEDIA_ID_REGEX = /^(movie|tv)-[0-9]{3}$/;
+export const MEDIA_ID_REGEX = /^tt[0-9]{7,10}$/;
 export const WATCHED_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 export interface SanitizedUserProfileFields {
@@ -38,8 +38,8 @@ export function isValidUid(uid: unknown): uid is string {
 export function isValidMediaId(mediaId: unknown): mediaId is string {
   return (
     typeof mediaId === 'string' &&
-    mediaId.length >= 6 &&
-    mediaId.length <= 16 &&
+    mediaId.length >= 9 &&
+    mediaId.length <= 12 &&
     MEDIA_ID_REGEX.test(mediaId)
   );
 }

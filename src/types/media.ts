@@ -84,6 +84,7 @@ export interface ListSummary {
   unwatched: number;
   percentage: number;
   totalMinutesWatched: number;
+  episodesLogged: number;
   ratedCount: number;
   personalAvgRating: number | null;
   imdbAvgOfRated: number | null;

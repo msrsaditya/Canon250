@@ -27,6 +27,30 @@ export const MEDIA_BY_ID: Record<string, MediaItem> = Object.fromEntries(
   ALL_MEDIA.map((item) => [item.id, item]),
 );
 
+export const LEGACY_ID_TO_IMDB_ID: Record<string, string> = Object.fromEntries([
+  ...TOP_250_MOVIES.map((item) => [
+    `movie-${String(item.rank).padStart(3, '0')}`,
+    item.imdbId,
+  ]),
+  ...TOP_250_SHOWS.map((item) => [
+    `tv-${String(item.rank).padStart(3, '0')}`,
+    item.imdbId,
+  ]),
+]);
+
+const CANONICAL_IMDB_ID_REGEX = /^tt[0-9]{7,10}$/;
+
+/**
+ * Resolves either a canonical IMDb ID (`tt0111161`) or a legacy rank-coupled key
+ * (`movie-001` / `tv-001`) to its canonical immutable IMDb ID.
+ */
+export function resolveCanonicalMediaId(rawId: string): string | null {
+  if (CANONICAL_IMDB_ID_REGEX.test(rawId)) {
+    return rawId;
+  }
+  return LEGACY_ID_TO_IMDB_ID[rawId] ?? null;
+}
+
 export function getAllGenres(items: MediaItem[]): string[] {
   const set = new Set<string>();
   for (const item of items) {

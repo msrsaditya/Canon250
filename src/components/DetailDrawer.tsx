@@ -103,10 +103,33 @@ export function DetailDrawer({
     [entry.notes, item, notesDraft, onUpdateDetails],
   );
 
+  const commitEpisodeInput = useCallback(
+    (raw: string) => {
+      if (item.type !== 'tv') return;
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        setEpisodeInput(String(entry.episodesWatched));
+        return;
+      }
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed)) {
+        setEpisodeInput(String(entry.episodesWatched));
+        return;
+      }
+      const clamped = Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(parsed)));
+      setEpisodeInput(String(clamped));
+      if (clamped !== entry.episodesWatched) {
+        onUpdateDetails(item, { episodesWatched: clamped });
+      }
+    },
+    [entry.episodesWatched, item, onUpdateDetails],
+  );
+
   const handleClose = useCallback(() => {
     commitNotesIfDirty(false);
+    commitEpisodeInput(episodeInput);
     onClose();
-  }, [commitNotesIfDirty, onClose]);
+  }, [commitEpisodeInput, commitNotesIfDirty, episodeInput, onClose]);
 
   useDialogA11y(dialogRef, handleClose);
 
@@ -123,24 +146,6 @@ export function DetailDrawer({
 
   const handleSaveNotes = () => {
     commitNotesIfDirty(true);
-  };
-
-  const commitEpisodeInput = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) {
-      setEpisodeInput(String(entry.episodesWatched));
-      return;
-    }
-    const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed)) {
-      setEpisodeInput(String(entry.episodesWatched));
-      return;
-    }
-    const clamped = Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(parsed)));
-    setEpisodeInput(String(clamped));
-    if (clamped !== entry.episodesWatched) {
-      onUpdateDetails(item, { episodesWatched: clamped });
-    }
   };
 
   const hasDistinctOriginalTitle =

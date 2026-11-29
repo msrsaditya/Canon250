@@ -15,6 +15,7 @@ import {
   isValidMediaId,
   sanitizeTrackerEntryFields,
 } from './firestorePayloads';
+import { resolveCanonicalMediaId } from '../data/catalog';
 
 export { MAX_EPISODES_WATCHED, MAX_NOTES_LENGTH, MAX_REWATCH_COUNT };
 
@@ -254,9 +255,23 @@ function parseIsoMillis(iso: string | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function entriesEqual(a: UserEntry, b: UserEntry): boolean {
+  return (
+    a.watched === b.watched &&
+    a.watchlist === b.watchlist &&
+    a.personalRating === b.personalRating &&
+    a.watchedDate === b.watchedDate &&
+    a.rewatchCount === b.rewatchCount &&
+    a.episodesWatched === b.episodesWatched &&
+    a.notes === b.notes
+  );
+}
+
 /**
- * Merges locally tracked entries into cloud entries using activity & updatedAt
- * timestamps rather than blindly overwriting newer local progress with older/empty cloud docs.
+ * Merges locally tracked entries into cloud entries with field-level preservation:
+ * never wipes non-empty cloud notes, ratings, or dates when local only toggled a flag,
+ * takes the max of numeric progress counters, and resolves conflicting non-empty fields
+ * using the newer updatedAt timestamp.
  */
 export function mergeTrackerStates(
   localState: TrackerState,
@@ -269,8 +284,9 @@ export function mergeTrackerStates(
   const mergedEntries: Record<string, UserEntry> = { ...cloudState.entries };
   const entriesToUpload: Record<string, UserEntry> = {};
 
-  for (const [mediaId, localEntry] of Object.entries(localState.entries)) {
-    if (!isValidMediaId(mediaId) || !hasEntryActivity(localEntry)) continue;
+  for (const [rawId, localEntry] of Object.entries(localState.entries)) {
+    const mediaId = resolveCanonicalMediaId(rawId);
+    if (!mediaId || !isValidMediaId(mediaId) || !hasEntryActivity(localEntry)) continue;
 
     const cloudEntry = cloudState.entries[mediaId];
     if (!cloudEntry || !hasEntryActivity(cloudEntry)) {
@@ -281,9 +297,61 @@ export function mergeTrackerStates(
 
     const localTs = parseIsoMillis(localEntry.updatedAt);
     const cloudTs = parseIsoMillis(cloudEntry.updatedAt);
-    if (localTs > cloudTs) {
-      mergedEntries[mediaId] = localEntry;
-      entriesToUpload[mediaId] = localEntry;
+    const localIsNewer = localTs > cloudTs;
+
+    const watched = localEntry.watched || cloudEntry.watched;
+    const watchlist =
+      localEntry.watched && !cloudEntry.watched
+        ? localEntry.watchlist
+        : !localEntry.watched && cloudEntry.watched
+          ? cloudEntry.watchlist
+          : localEntry.watchlist || cloudEntry.watchlist;
+
+    const personalRating =
+      localEntry.personalRating !== null && cloudEntry.personalRating !== null
+        ? localIsNewer
+          ? localEntry.personalRating
+          : cloudEntry.personalRating
+        : (localEntry.personalRating ?? cloudEntry.personalRating);
+
+    const watchedDate =
+      localEntry.watchedDate !== null && cloudEntry.watchedDate !== null
+        ? localIsNewer
+          ? localEntry.watchedDate
+          : cloudEntry.watchedDate
+        : (localEntry.watchedDate ?? cloudEntry.watchedDate);
+
+    const rewatchCount = Math.max(localEntry.rewatchCount, cloudEntry.rewatchCount);
+    const episodesWatched = Math.max(
+      localEntry.episodesWatched,
+      cloudEntry.episodesWatched,
+    );
+
+    const localNotesTrimmed = localEntry.notes.trim();
+    const cloudNotesTrimmed = cloudEntry.notes.trim();
+    const notes =
+      localNotesTrimmed && cloudNotesTrimmed
+        ? localIsNewer
+          ? localEntry.notes
+          : cloudEntry.notes
+        : localNotesTrimmed
+          ? localEntry.notes
+          : cloudEntry.notes;
+
+    const merged: UserEntry = {
+      watched,
+      watchlist,
+      personalRating,
+      watchedDate,
+      rewatchCount,
+      episodesWatched,
+      notes,
+      updatedAt: localIsNewer ? localEntry.updatedAt : cloudEntry.updatedAt,
+    };
+
+    if (!entriesEqual(merged, cloudEntry)) {
+      mergedEntries[mediaId] = merged;
+      entriesToUpload[mediaId] = merged;
     }
   }
 
@@ -325,7 +393,9 @@ export function filterAndSortItems(
       const matchCreator = item.creator.toLowerCase().includes(normalizedQuery);
       const matchWriters = item.writers.some((w) => w.toLowerCase().includes(normalizedQuery));
       const matchStars = item.stars.some((s) => s.toLowerCase().includes(normalizedQuery));
-      const matchYears = item.years.toLowerCase().includes(normalizedQuery);
+      // Require 4+ chars before substring-matching years so short numeric queries like "1" match rank #1 instead of every 19xx title
+      const matchYears =
+        normalizedQuery.length >= 4 && item.years.toLowerCase().includes(normalizedQuery);
       const matchGenre = item.genres.some((g) => g.toLowerCase().includes(normalizedQuery));
       const matchCountry = item.countries.some((c) => c.toLowerCase().includes(normalizedQuery));
       const matchLanguage = item.languages.some((l) => l.toLowerCase().includes(normalizedQuery));
@@ -384,6 +454,7 @@ export function computeListSummary(items: MediaItem[], state: TrackerState): Lis
   let watched = 0;
   let watchlist = 0;
   let totalMinutesWatched = 0;
+  let episodesLogged = 0;
   let ratedCount = 0;
   let personalSum = 0;
   let imdbSumOfRated = 0;
@@ -396,11 +467,11 @@ export function computeListSummary(items: MediaItem[], state: TrackerState): Lis
       watched += 1;
       if (item.type === 'movie') {
         totalMinutesWatched += unitMins;
-      } else {
-        const eps = entry.episodesWatched > 0 ? entry.episodesWatched : 1;
-        totalMinutesWatched += eps * unitMins;
       }
-    } else if (item.type === 'tv' && entry && entry.episodesWatched > 0) {
+    }
+
+    if (item.type === 'tv' && entry && entry.episodesWatched > 0) {
+      episodesLogged += entry.episodesWatched;
       totalMinutesWatched += entry.episodesWatched * unitMins;
     }
 
@@ -429,6 +500,7 @@ export function computeListSummary(items: MediaItem[], state: TrackerState): Lis
     unwatched: Math.max(0, total - watched),
     percentage: total > 0 ? Number(((watched / total) * 100).toFixed(1)) : 0,
     totalMinutesWatched,
+    episodesLogged,
     ratedCount,
     personalAvgRating,
     imdbAvgOfRated,
@@ -584,8 +656,9 @@ export function parseImportedTrackerState(rawJson: string): {
     const entriesObj = obj.entries as Record<string, unknown>;
     const sanitizedEntries: Record<string, UserEntry> = {};
 
-    for (const [id, rawEntry] of Object.entries(entriesObj)) {
-      if (!isValidMediaId(id)) continue;
+    for (const [rawId, rawEntry] of Object.entries(entriesObj)) {
+      const canonicalId = resolveCanonicalMediaId(rawId);
+      if (!canonicalId || !isValidMediaId(canonicalId)) continue;
       if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
       const e = rawEntry as Record<string, unknown>;
       const sanitized = sanitizeTrackerEntryFields({
@@ -598,10 +671,15 @@ export function parseImportedTrackerState(rawJson: string): {
         notes: typeof e.notes === 'string' ? e.notes : '',
       });
 
-      sanitizedEntries[id] = {
+      const candidate: UserEntry = {
         ...sanitized,
         updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
       };
+
+      const existing = sanitizedEntries[canonicalId];
+      if (!existing || parseIsoMillis(candidate.updatedAt) >= parseIsoMillis(existing.updatedAt)) {
+        sanitizedEntries[canonicalId] = candidate;
+      }
     }
 
     return {

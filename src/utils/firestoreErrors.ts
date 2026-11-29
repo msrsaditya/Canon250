@@ -21,9 +21,7 @@ export interface FirestoreErrorInfo {
     tenantId: string | null | undefined;
     providerInfo: {
       providerId: string;
-      displayName: string | null;
       email: string | null;
-      photoUrl: string | null;
     }[];
   };
 }
@@ -44,9 +42,7 @@ export function handleFirestoreError(
       providerInfo:
         auth.currentUser?.providerData.map((provider) => ({
           providerId: provider.providerId,
-          displayName: provider.displayName,
           email: provider.email,
-          photoUrl: provider.photoURL,
         })) || [],
     },
     operationType,

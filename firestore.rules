@@ -26,7 +26,7 @@ service cloud.firestore {
     }
 
     function isValidMediaId(mediaId) {
-      return mediaId is string && mediaId.size() >= 6 && mediaId.size() <= 16 && mediaId.matches('^(movie|tv)-[0-9]{3}$');
+      return mediaId is string && mediaId.size() >= 9 && mediaId.size() <= 12 && mediaId.matches('^tt[0-9]{7,10}$');
     }
 
     function incoming() {
@@ -55,6 +55,7 @@ service cloud.firestore {
         && data.displayName.size() <= 100
         && data.photoURL is string
         && data.photoURL.size() <= 500
+        && (data.photoURL == '' || data.photoURL.matches('^https?://.*'))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -94,9 +95,9 @@ service cloud.firestore {
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
         && data.mediaId is string
-        && data.mediaId.size() >= 6
-        && data.mediaId.size() <= 16
-        && data.mediaId.matches('^(movie|tv)-[0-9]{3}$')
+        && data.mediaId.size() >= 9
+        && data.mediaId.size() <= 12
+        && data.mediaId.matches('^tt[0-9]{7,10}$')
         && data.mediaId == mediaId
         && data.watched is bool
         && data.watchlist is bool
@@ -196,11 +197,11 @@ service cloud.firestore {
             ])
           );
 
+        // Allow verified owner to delete entries even if parent profile was deleted first (prevents orphaned docs)
         allow delete: if isVerifiedUser()
           && isValidId(userId)
           && isValidMediaId(mediaId)
-          && isOwner(userId)
-          && parentUserExists(userId);
+          && isOwner(userId);
       }
     }
   }

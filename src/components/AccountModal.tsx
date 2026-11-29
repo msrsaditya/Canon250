@@ -6,6 +6,7 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 interface AccountModalProps {
   onClose: () => void;
   cloudSyncing: boolean;
+  cloudReady: boolean;
   cloudError: string | null;
   syncedEntryCount: number;
   localActivityCount: number;
@@ -25,6 +26,7 @@ function getInitials(name: string | null | undefined, email: string | null | und
 export function AccountModal({
   onClose,
   cloudSyncing,
+  cloudReady,
   cloudError,
   syncedEntryCount,
   localActivityCount,
@@ -210,7 +212,7 @@ export function AccountModal({
                   </p>
                   <button
                     type="button"
-                    disabled={importingLocal}
+                    disabled={importingLocal || cloudSyncing || !cloudReady}
                     onClick={onSyncLocalToCloud}
                     className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#EAB308] text-[#0D0E11] hover:bg-[#F5C518] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
                   >
@@ -218,7 +220,9 @@ export function AccountModal({
                     <span>
                       {importingLocal
                         ? 'Uploading to Cloud…'
-                        : 'Merge Local Progress to Cloud'}
+                        : !cloudReady
+                          ? 'Waiting for Cloud Sync…'
+                          : 'Merge Local Progress to Cloud'}
                     </span>
                   </button>
                 </div>
