@@ -1,0 +1,518 @@
+import type {
+  BucketStat,
+  FilterOptions,
+  InsightsSummary,
+  ListSummary,
+  MediaItem,
+  PickNextCriteria,
+  TrackerState,
+  UserEntry,
+} from '../types/media';
+
+export const STORAGE_KEY = 'canon250.tracker.v2';
+
+export function createEmptyEntry(nowIso = new Date().toISOString()): UserEntry {
+  return {
+    watched: false,
+    watchlist: false,
+    personalRating: null,
+    watchedDate: null,
+    rewatchCount: 0,
+    episodesWatched: 0,
+    notes: '',
+    updatedAt: nowIso,
+  };
+}
+
+export function getEntry(state: TrackerState, id: string): UserEntry {
+  return state.entries[id] ?? createEmptyEntry('');
+}
+
+export function todayDateString(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function toggleWatched(
+  state: TrackerState,
+  item: MediaItem,
+  now = new Date(),
+): TrackerState {
+  const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
+  const nextWatched = !prev.watched;
+  const nextEntry: UserEntry = {
+    ...prev,
+    watched: nextWatched,
+    // Marking watched automatically removes it from the "to watch" queue
+    watchlist: nextWatched ? false : prev.watchlist,
+    watchedDate: nextWatched ? prev.watchedDate ?? todayDateString(now) : prev.watchedDate,
+    rewatchCount: nextWatched ? Math.max(1, prev.rewatchCount) : prev.rewatchCount,
+    episodesWatched:
+      item.type === 'tv' && item.episodes
+        ? nextWatched
+          ? item.episodes
+          : Math.min(prev.episodesWatched, Math.max(0, item.episodes - 1))
+        : prev.episodesWatched,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [item.id]: nextEntry,
+    },
+  };
+}
+
+export function toggleWatchlist(
+  state: TrackerState,
+  item: MediaItem,
+  now = new Date(),
+): TrackerState {
+  const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
+  const nextWatchlist = !prev.watchlist;
+  const nextEntry: UserEntry = {
+    ...prev,
+    watchlist: nextWatchlist,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [item.id]: nextEntry,
+    },
+  };
+}
+
+export function setPersonalRating(
+  state: TrackerState,
+  id: string,
+  rating: number | null,
+  now = new Date(),
+): TrackerState {
+  const clamped =
+    rating === null ? null : Math.max(1, Math.min(10, Math.round(rating)));
+  const prev = state.entries[id] ?? createEmptyEntry(now.toISOString());
+  const nextEntry: UserEntry = {
+    ...prev,
+    personalRating: clamped,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [id]: nextEntry,
+    },
+  };
+}
+
+export function updateEntryDetails(
+  state: TrackerState,
+  item: MediaItem,
+  patch: Partial<
+    Pick<
+      UserEntry,
+      'notes' | 'watchedDate' | 'rewatchCount' | 'episodesWatched' | 'personalRating' | 'watched' | 'watchlist'
+    >
+  >,
+  now = new Date(),
+): TrackerState {
+  const prev = state.entries[item.id] ?? createEmptyEntry(now.toISOString());
+  let nextEpisodes =
+    patch.episodesWatched !== undefined ? Math.max(0, patch.episodesWatched) : prev.episodesWatched;
+  if (item.type === 'tv' && item.episodes !== undefined) {
+    nextEpisodes = Math.min(item.episodes, nextEpisodes);
+  }
+
+  let nextWatched = patch.watched !== undefined ? patch.watched : prev.watched;
+  let nextWatchlist = patch.watchlist !== undefined ? patch.watchlist : prev.watchlist;
+  let nextWatchedDate = patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
+
+  // Completing the final episode of a TV series marks it watched automatically
+  if (
+    item.type === 'tv' &&
+    item.episodes !== undefined &&
+    patch.episodesWatched !== undefined &&
+    nextEpisodes >= item.episodes &&
+    !nextWatched
+  ) {
+    nextWatched = true;
+    nextWatchlist = false;
+    if (!nextWatchedDate) {
+      nextWatchedDate = todayDateString(now);
+    }
+  }
+
+  const nextRewatch =
+    patch.rewatchCount !== undefined ? Math.max(0, Math.min(99, patch.rewatchCount)) : prev.rewatchCount;
+
+  const nextEntry: UserEntry = {
+    ...prev,
+    ...patch,
+    watched: nextWatched,
+    watchlist: nextWatchlist,
+    watchedDate: nextWatchedDate,
+    rewatchCount: nextRewatch,
+    episodesWatched: nextEpisodes,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [item.id]: nextEntry,
+    },
+  };
+}
+
+export function filterAndSortItems(
+  items: MediaItem[],
+  state: TrackerState,
+  options: FilterOptions,
+): MediaItem[] {
+  const normalizedQuery = options.query.trim().toLowerCase();
+
+  const filtered = items.filter((item) => {
+    const entry = state.entries[item.id];
+    const isWatched = Boolean(entry?.watched);
+    const isWatchlist = Boolean(entry?.watchlist);
+
+    if (options.status === 'watched' && !isWatched) return false;
+    if (options.status === 'unwatched' && isWatched) return false;
+    if (options.status === 'watchlist' && !isWatchlist) return false;
+
+    if (options.genre && options.genre !== 'all' && !item.genres.includes(options.genre)) {
+      return false;
+    }
+
+    if (options.decade && options.decade !== 'all' && String(item.decade) !== options.decade) {
+      return false;
+    }
+
+    if (normalizedQuery) {
+      const rankStr = `#${item.rank}`;
+      const matchTitle = item.title.toLowerCase().includes(normalizedQuery);
+      const matchCreator = item.creator.toLowerCase().includes(normalizedQuery);
+      const matchYear = String(item.year).includes(normalizedQuery);
+      const matchGenre = item.genres.some((g) => g.toLowerCase().includes(normalizedQuery));
+      const matchRank = rankStr === normalizedQuery || String(item.rank) === normalizedQuery;
+      if (!matchTitle && !matchCreator && !matchYear && !matchGenre && !matchRank) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return [...filtered].sort((a, b) => {
+    switch (options.sort) {
+      case 'rank-asc':
+        return a.rank - b.rank;
+      case 'rating-desc':
+        return b.imdbRating - a.imdbRating || a.rank - b.rank;
+      case 'year-desc':
+        return b.year - a.year || a.rank - b.rank;
+      case 'year-asc':
+        return a.year - b.year || a.rank - b.rank;
+      case 'title-asc':
+        return a.title.localeCompare(b.title);
+      case 'runtime-asc': {
+        const aMins = a.type === 'tv' ? a.runtimeMins * (a.episodes ?? 1) : a.runtimeMins;
+        const bMins = b.type === 'tv' ? b.runtimeMins * (b.episodes ?? 1) : b.runtimeMins;
+        return aMins - bMins || a.rank - b.rank;
+      }
+      case 'my-rating-desc': {
+        const aRating = state.entries[a.id]?.personalRating ?? -1;
+        const bRating = state.entries[b.id]?.personalRating ?? -1;
+        return bRating - aRating || a.rank - b.rank;
+      }
+      default:
+        return a.rank - b.rank;
+    }
+  });
+}
+
+export function computeListSummary(items: MediaItem[], state: TrackerState): ListSummary {
+  const total = items.length;
+  let watched = 0;
+  let watchlist = 0;
+  let totalMinutesWatched = 0;
+  let ratedCount = 0;
+  let personalSum = 0;
+  let imdbSumOfRated = 0;
+
+  for (const item of items) {
+    const entry = state.entries[item.id];
+    if (entry?.watched) {
+      watched += 1;
+      if (item.type === 'movie') {
+        totalMinutesWatched += item.runtimeMins;
+      } else {
+        const eps = entry.episodesWatched > 0 ? entry.episodesWatched : item.episodes ?? 1;
+        totalMinutesWatched += eps * item.runtimeMins;
+      }
+    } else if (item.type === 'tv' && entry && entry.episodesWatched > 0) {
+      totalMinutesWatched += entry.episodesWatched * item.runtimeMins;
+    }
+
+    if (entry?.watchlist) {
+      watchlist += 1;
+    }
+
+    if (entry?.personalRating !== null && entry?.personalRating !== undefined) {
+      ratedCount += 1;
+      personalSum += entry.personalRating;
+      imdbSumOfRated += item.imdbRating;
+    }
+  }
+
+  const personalAvgRating = ratedCount > 0 ? Number((personalSum / ratedCount).toFixed(2)) : null;
+  const imdbAvgOfRated = ratedCount > 0 ? Number((imdbSumOfRated / ratedCount).toFixed(2)) : null;
+  const ratingDelta =
+    personalAvgRating !== null && imdbAvgOfRated !== null
+      ? Number((personalAvgRating - imdbAvgOfRated).toFixed(2))
+      : null;
+
+  return {
+    total,
+    watched,
+    watchlist,
+    unwatched: Math.max(0, total - watched),
+    percentage: total > 0 ? Number(((watched / total) * 100).toFixed(1)) : 0,
+    totalMinutesWatched,
+    ratedCount,
+    personalAvgRating,
+    imdbAvgOfRated,
+    ratingDelta,
+  };
+}
+
+export function computeInsights(
+  movies: MediaItem[],
+  shows: MediaItem[],
+  state: TrackerState,
+): InsightsSummary {
+  const combinedItems = [...movies, ...shows];
+  const moviesSummary = computeListSummary(movies, state);
+  const showsSummary = computeListSummary(shows, state);
+  const combinedSummary = computeListSummary(combinedItems, state);
+
+  const decadeMap = new Map<number, { watched: number; total: number }>();
+  const genreMap = new Map<string, { watched: number; total: number }>();
+  const ratingCounts = new Map<number, number>();
+  for (let s = 1; s <= 10; s++) ratingCounts.set(s, 0);
+
+  const favorites: Array<{ item: MediaItem; entry: UserEntry }> = [];
+
+  for (const item of combinedItems) {
+    const entry = state.entries[item.id];
+    const isWatched = Boolean(entry?.watched);
+
+    const dBucket = decadeMap.get(item.decade) ?? { watched: 0, total: 0 };
+    dBucket.total += 1;
+    if (isWatched) dBucket.watched += 1;
+    decadeMap.set(item.decade, dBucket);
+
+    for (const genre of item.genres) {
+      const gBucket = genreMap.get(genre) ?? { watched: 0, total: 0 };
+      gBucket.total += 1;
+      if (isWatched) gBucket.watched += 1;
+      genreMap.set(genre, gBucket);
+    }
+
+    if (entry?.personalRating) {
+      ratingCounts.set(entry.personalRating, (ratingCounts.get(entry.personalRating) ?? 0) + 1);
+      favorites.push({ item, entry });
+    }
+  }
+
+  const decades: BucketStat[] = Array.from(decadeMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([decade, counts]) => ({
+      label: `${decade}s`,
+      watched: counts.watched,
+      total: counts.total,
+      percentage: counts.total > 0 ? Number(((counts.watched / counts.total) * 100).toFixed(1)) : 0,
+    }));
+
+  const genres: BucketStat[] = Array.from(genreMap.entries())
+    .sort((a, b) => b[1].watched - a[1].watched || b[1].total - a[1].total)
+    .slice(0, 12)
+    .map(([genre, counts]) => ({
+      label: genre,
+      watched: counts.watched,
+      total: counts.total,
+      percentage: counts.total > 0 ? Number(((counts.watched / counts.total) * 100).toFixed(1)) : 0,
+    }));
+
+  const ratingDistribution = Array.from(ratingCounts.entries())
+    .sort((a, b) => b[0] - a[0])
+    .map(([score, count]) => ({ score, count }));
+
+  const topFavorites = favorites
+    .sort(
+      (a, b) =>
+        (b.entry.personalRating ?? 0) - (a.entry.personalRating ?? 0) ||
+        a.item.rank - b.item.rank,
+    )
+    .slice(0, 8);
+
+  return {
+    movies: moviesSummary,
+    shows: showsSummary,
+    combined: combinedSummary,
+    decades,
+    genres,
+    ratingDistribution,
+    topFavorites,
+  };
+}
+
+export function getNextUnwatchedSpotlight(
+  items: MediaItem[],
+  state: TrackerState,
+): MediaItem | null {
+  for (const item of items) {
+    if (!state.entries[item.id]?.watched) {
+      return item;
+    }
+  }
+  return items[0] ?? null;
+}
+
+export function pickNextCandidates(
+  allItems: MediaItem[],
+  state: TrackerState,
+  criteria: PickNextCriteria,
+): MediaItem[] {
+  return allItems.filter((item) => {
+    if (state.entries[item.id]?.watched) return false;
+    if (criteria.type !== 'either' && item.type !== criteria.type) return false;
+    if (criteria.genre !== 'all' && !item.genres.includes(criteria.genre)) return false;
+    if (criteria.decade !== 'all' && String(item.decade) !== criteria.decade) return false;
+    if (criteria.maxRuntimeMins !== null && item.type === 'movie' && item.runtimeMins > criteria.maxRuntimeMins) {
+      return false;
+    }
+    if (
+      criteria.maxRuntimeMins !== null &&
+      item.type === 'tv' &&
+      item.runtimeMins > criteria.maxRuntimeMins
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function selectRandomCandidate(
+  candidates: MediaItem[],
+  excludeId?: string | null,
+  rng: () => number = Math.random,
+): MediaItem | null {
+  if (candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+  const pool = excludeId ? candidates.filter((c) => c.id !== excludeId) : candidates;
+  const effectivePool = pool.length > 0 ? pool : candidates;
+  const idx = Math.floor(rng() * effectivePool.length);
+  return effectivePool[idx] ?? effectivePool[0];
+}
+
+export function serializeTrackerState(state: TrackerState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+export function parseImportedTrackerState(rawJson: string): {
+  state: TrackerState | null;
+  error: string | null;
+} {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { state: null, error: 'Backup file must be a JSON object.' };
+    }
+
+    const obj = parsed as Record<string, unknown>;
+    if (!obj.entries || typeof obj.entries !== 'object' || Array.isArray(obj.entries)) {
+      return { state: null, error: 'Backup file is missing a valid "entries" map.' };
+    }
+
+    const entriesObj = obj.entries as Record<string, unknown>;
+    const sanitizedEntries: Record<string, UserEntry> = {};
+
+    for (const [id, rawEntry] of Object.entries(entriesObj)) {
+      if (!/^(movie|tv)-\d{3}$/.test(id)) continue;
+      if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
+      const e = rawEntry as Record<string, unknown>;
+
+      const rating =
+        typeof e.personalRating === 'number' &&
+        Number.isFinite(e.personalRating) &&
+        e.personalRating >= 1 &&
+        e.personalRating <= 10
+          ? Math.round(e.personalRating)
+          : null;
+
+      sanitizedEntries[id] = {
+        watched: Boolean(e.watched),
+        watchlist: Boolean(e.watchlist),
+        personalRating: rating,
+        watchedDate: typeof e.watchedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.watchedDate) ? e.watchedDate : null,
+        rewatchCount:
+          typeof e.rewatchCount === 'number' && Number.isFinite(e.rewatchCount)
+            ? Math.max(0, Math.min(99, Math.round(e.rewatchCount)))
+            : 0,
+        episodesWatched:
+          typeof e.episodesWatched === 'number' && Number.isFinite(e.episodesWatched)
+            ? Math.max(0, Math.round(e.episodesWatched))
+            : 0,
+        notes: typeof e.notes === 'string' ? e.notes.slice(0, 2000) : '',
+        updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
+      };
+    }
+
+    return {
+      state: {
+        version: 1,
+        entries: sanitizedEntries,
+      },
+      error: null,
+    };
+  } catch {
+    return { state: null, error: 'Could not parse JSON. Check that the file is valid JSON.' };
+  }
+}
+
+export function formatRank(rank: number): string {
+  return `#${String(rank).padStart(3, '0')}`;
+}
+
+export function formatRuntime(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+export function formatTotalHours(totalMins: number): string {
+  if (totalMins < 60) return `${totalMins}m`;
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours >= 100) return `${hours.toLocaleString()}h`;
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
+export function formatYearSpan(item: MediaItem): string {
+  if (item.type === 'movie') return String(item.year);
+  if (item.endYear === undefined) return `${item.year}–`;
+  if (item.endYear === item.year) return String(item.year);
+  return `${item.year}–${item.endYear}`;
+}

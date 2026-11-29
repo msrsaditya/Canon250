@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account record serving as the Master Gate parent for all tracked Top 250 entries.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the account menu.",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional profile avatar URL from the sign-in provider.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "TrackerEntry": {
+      "title": "TrackerEntry",
+      "description": "Personal tracking state for a single IMDb Top 250 movie or TV show.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this tracking entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "Catalog identifier matching movie-001..250 or tv-001..250.",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^(movie|tv)-[0-9]{3}$"
+        },
+        "watched": {
+          "type": "boolean",
+          "description": "Whether the user has completed watching this title."
+        },
+        "watchlist": {
+          "type": "boolean",
+          "description": "Whether the title is queued in the user's watchlist."
+        },
+        "personalRating": {
+          "type": "number",
+          "description": "Optional personal score from 1 to 10 (or null)."
+        },
+        "watchedDate": {
+          "type": "string",
+          "description": "Optional YYYY-MM-DD date string when watched (or null).",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "rewatchCount": {
+          "type": "number",
+          "description": "Total number of viewings logged (0 to 99)."
+        },
+        "episodesWatched": {
+          "type": "number",
+          "description": "Number of episodes completed for TV series (0 to 2000)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Personal screening notes or mini-review.",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was first tracked."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "mediaId",
+        "watched",
+        "watchlist",
+        "personalRating",
+        "watchedDate",
+        "rewatchCount",
+        "episodesWatched",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account root document for authenticated Canon 250 users."
+    },
+    "/users/{userId}/entries/{mediaId}": {
+      "schema": { "$ref": "#/entities/TrackerEntry" },
+      "description": "Subcollection of individual movie and TV show tracking records owned by {userId}."
+    }
+  }
+}

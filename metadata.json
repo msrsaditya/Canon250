@@ -1,0 +1,6 @@
+{
+  "name": "Canon 250 — IMDb Top 250 Tracker",
+  "description": "Track your progress through all 250 IMDb Top Movies and 250 Top TV Shows with episode logging, personal ratings, watchlists, and collection insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

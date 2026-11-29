@@ -1,0 +1,207 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMediaId(mediaId) {
+      return mediaId is string && mediaId.size() >= 6 && mediaId.size() <= 16 && mediaId.matches('^(movie|tv)-[0-9]{3}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprint: UserProfile ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Validation Blueprint: TrackerEntry ---
+    function isValidTrackerEntry(data, userId, mediaId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'mediaId',
+          'watched',
+          'watchlist',
+          'personalRating',
+          'watchedDate',
+          'rewatchCount',
+          'episodesWatched',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'mediaId',
+          'watched',
+          'watchlist',
+          'personalRating',
+          'watchedDate',
+          'rewatchCount',
+          'episodesWatched',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mediaId is string
+        && data.mediaId.size() >= 6
+        && data.mediaId.size() <= 16
+        && data.mediaId.matches('^(movie|tv)-[0-9]{3}$')
+        && data.mediaId == mediaId
+        && data.watched is bool
+        && data.watchlist is bool
+        && (
+          data.personalRating == null ||
+          (data.personalRating is int && data.personalRating >= 1 && data.personalRating <= 10)
+        )
+        && (
+          data.watchedDate == null ||
+          (
+            data.watchedDate is string
+            && data.watchedDate.size() == 10
+            && data.watchedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          )
+        )
+        && data.rewatchCount is int
+        && data.rewatchCount >= 0
+        && data.rewatchCount <= 99
+        && data.episodesWatched is int
+        && data.episodesWatched >= 0
+        && data.episodesWatched <= 2000
+        && data.notes is string
+        && data.notes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Refresh profile display fields
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // --- Subcollection: /users/{userId}/entries/{mediaId} ---
+      match /entries/{mediaId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidMediaId(mediaId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+
+        // Cost-safe, rule-enforced query: no get()/exists() inside allow list
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidMediaId(mediaId)
+          && isValidTrackerEntry(incoming(), userId, mediaId)
+          && isOwner(userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidMediaId(mediaId)
+          && isValidTrackerEntry(incoming(), userId, mediaId)
+          && isOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().mediaId == existing().mediaId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Update tracking status, rating, episodes, dates, or notes
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'watched',
+              'watchlist',
+              'personalRating',
+              'watchedDate',
+              'rewatchCount',
+              'episodesWatched',
+              'notes',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidMediaId(mediaId)
+          && isOwner(userId)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}
