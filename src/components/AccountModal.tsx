@@ -12,6 +12,7 @@ interface AccountModalProps {
   localActivityCount: number;
   importingLocal: boolean;
   onSyncLocalToCloud: () => void;
+  onRetrySync: () => void;
 }
 
 function getInitials(name: string | null | undefined, email: string | null | undefined): string {
@@ -32,6 +33,7 @@ export function AccountModal({
   localActivityCount,
   importingLocal,
   onSyncLocalToCloud,
+  onRetrySync,
 }: AccountModalProps) {
   const {
     user,
@@ -193,9 +195,20 @@ export function AccountModal({
               {(authError || cloudError) && (
                 <div
                   role="alert"
-                  className="px-3.5 py-2.5 text-xs text-[#FCA5A5] bg-[#2B1719] border border-[#5B252A] rounded-md"
+                  className="px-3.5 py-2.5 text-xs text-[#FCA5A5] bg-[#2B1719] border border-[#5B252A] rounded-md flex flex-col gap-2"
                 >
-                  {authError || cloudError}
+                  <span>{authError || cloudError}</span>
+                  {cloudError && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={onRetrySync}
+                        className="px-2.5 py-1 text-xs font-semibold text-[#F3F2EE] bg-[#441E22] hover:bg-[#5B252A] border border-[#7A3239] rounded transition-colors cursor-pointer"
+                      >
+                        Retry sync
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

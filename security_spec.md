@@ -5,7 +5,7 @@
 1. **Default-Deny Catch-All**: Any collection or document not explicitly matched under `/users/{userId}` or `/users/{userId}/entries/{mediaId}` is denied for all reads and writes.
 2. **Verified Identity Required**: Every write requires an authenticated user with `request.auth.token.email_verified == true`.
 3. **Strict Owner Isolation (No PII Leaks)**: No user may read, list, create, update, or delete another user's profile or tracking entries. Listing `/users` is completely forbidden (`allow list: if false`).
-4. **Master Gate Relational Sync**: Creating, reading (`get`), or updating a subcollection entry at `/users/{userId}/entries/{mediaId}` requires the parent `/users/{userId}` document to exist. Deleting an entry intentionally omits `parentUserExists` so an authenticated verified owner can always clean up subcollection documents even if the parent profile was deleted first.
+4. **Master Gate Relational Sync**: Creating, reading (`get`), or updating a subcollection entry at `/users/{userId}/entries/{mediaId}` requires the parent `/users/{userId}` document to exist. Deleting an entry intentionally omits `parentUserExists` and permits deleting either canonical `^tt[0-9]{7,10}$` or legacy `^(movie|tv)-[0-9]{3}$` docs so an authenticated verified owner can always clean up subcollection documents.
 5. **Immutable Identity & Timestamps**: `uid`, `ownerId`, `mediaId`, and `createdAt` cannot be modified after creation. `createdAt` on create and `updatedAt` on update must strictly equal `request.time`.
 6. **Strict Schema & Volumetric Bounds**:
    - No ghost/shadow fields (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update).
@@ -13,7 +13,7 @@
    - `personalRating` must be `null` or integer `1..10`.
    - `rewatchCount` must be integer `0..99`.
    - `episodesWatched` must be integer `0..2000`.
-   - `mediaId` must match `^tt[0-9]{7,10}$` (length 9..12).
+   - `mediaId` on create/update/get must match `^tt[0-9]{7,10}$` (length 9..12).
 7. **Secure List Queries**: Listing `/users/{userId}/entries` requires `isSignedIn() && userId == request.auth.uid && resource.data.ownerId == request.auth.uid` (no `get()`/`exists()` inside `allow list`).
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (All Must Be Rejected)

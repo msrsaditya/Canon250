@@ -8,6 +8,8 @@ import {
   MAX_NOTES_LENGTH,
   MAX_PHOTO_URL_LENGTH,
   MAX_REWATCH_COUNT,
+  isLegacyMediaId,
+  isValidCalendarDate,
   isValidMediaId,
   isValidUid,
   sanitizeTrackerEntryFields,
@@ -60,10 +62,17 @@ test('firestore.rules and firebase-blueprint.json stay synchronized on UserProfi
   assert.match(rulesText, /data\.photoURL == '' \|\| data\.photoURL\.matches\('\^https\?:\/\/\.\*'\)/);
   assert.match(rulesText, /mediaId\.matches\('\^tt\[0-9\]\{7,10\}\$'\)/);
 
-  // entries allow delete intentionally omits parentUserExists so orphaned docs can always be cleaned up
+  // entries allow delete intentionally omits parentUserExists and permits legacy rank-keyed cleanup ONLY on delete
   const deleteMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow delete:([^;]+);/);
   assert.ok(deleteMatch, 'entries allow delete rule must exist');
   assert.doesNotMatch(deleteMatch[1], /parentUserExists/);
+  assert.match(deleteMatch[1], /isLegacyMediaId\(mediaId\)/);
+
+  const createMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow create:([^;]+);/);
+  const updateMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow update:([^;]+);/);
+  assert.ok(createMatch && updateMatch);
+  assert.doesNotMatch(createMatch[1], /isLegacyMediaId/);
+  assert.doesNotMatch(updateMatch[1], /isLegacyMediaId/);
 });
 
 test('ID validators reject Dirty Dozen traversal, injection, and non-IMDb catalog IDs', () => {
@@ -80,6 +89,27 @@ test('ID validators reject Dirty Dozen traversal, injection, and non-IMDb catalo
   assert.equal(isValidMediaId('tt123456'), false);
   assert.equal(isValidMediaId('tt12345678901'), false);
   assert.equal(isValidMediaId('../tt0111161'), false);
+
+  assert.equal(isLegacyMediaId('movie-001'), true);
+  assert.equal(isLegacyMediaId('tv-250'), true);
+  assert.equal(isLegacyMediaId('tt0111161'), false);
+  assert.equal(isLegacyMediaId('movie-1'), false);
+  assert.equal(isLegacyMediaId('../movie-001'), false);
+});
+
+test('isValidCalendarDate rejects impossible calendar dates and 5-digit years', () => {
+  assert.equal(isValidCalendarDate('2026-11-29'), true);
+  assert.equal(isValidCalendarDate('2024-02-29'), true);
+  assert.equal(isValidCalendarDate('2025-02-29'), false);
+  assert.equal(isValidCalendarDate('2026-02-30'), false);
+  assert.equal(isValidCalendarDate('2026-13-01'), false);
+  assert.equal(isValidCalendarDate('12026-01-01'), false);
+  assert.equal(isValidCalendarDate(''), false);
+
+  const invalidDatePayload = sanitizeTrackerEntryFields({
+    watchedDate: '2026-02-30',
+  });
+  assert.equal(invalidDatePayload.watchedDate, null);
 });
 
 test('sanitizeUserProfileFields enforces bounds and strips non-http(s) photo URLs', () => {

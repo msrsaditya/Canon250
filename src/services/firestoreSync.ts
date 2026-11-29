@@ -19,6 +19,7 @@ import { resolveCanonicalMediaId } from '../data/catalog';
 import type { TrackerState, UserEntry } from '../types/media';
 import { OperationType, handleFirestoreError } from '../utils/firestoreErrors';
 import {
+  isLegacyMediaId,
   isValidMediaId,
   isValidUid,
   sanitizeTrackerEntryFields,
@@ -26,6 +27,70 @@ import {
 } from '../utils/firestorePayloads';
 
 const BATCH_LIMIT = 400;
+
+/**
+ * Stable mutable registry of known Firestore document IDs for the active user.
+ * Mutated in place on snapshot updates and writes so queued writes never read a stale Set reference.
+ */
+export interface CloudIdRegistry {
+  canonical: Set<string>;
+  legacy: Set<string>;
+}
+
+export function createCloudIdRegistry(): CloudIdRegistry {
+  return {
+    canonical: new Set<string>(),
+    legacy: new Set<string>(),
+  };
+}
+
+export function syncCloudIdRegistryInPlace(
+  target: CloudIdRegistry,
+  nextCanonical: Iterable<string>,
+  nextLegacy: Iterable<string>,
+): void {
+  target.canonical.clear();
+  for (const id of nextCanonical) {
+    target.canonical.add(id);
+  }
+  target.legacy.clear();
+  for (const id of nextLegacy) {
+    target.legacy.add(id);
+  }
+}
+
+export function clearCloudIdRegistry(target: CloudIdRegistry): void {
+  target.canonical.clear();
+  target.legacy.clear();
+}
+
+/**
+ * Signals that a multi-batch Firestore operation committed at least one batch
+ * before failing on a later batch, so callers must not claim full rollback.
+ */
+export class PartialCloudSyncError extends Error {
+  readonly partial = true;
+  readonly committedBatches: number;
+  readonly totalBatches: number;
+  readonly causeError: unknown;
+
+  constructor(
+    message: string,
+    committedBatches: number,
+    totalBatches: number,
+    causeError: unknown,
+  ) {
+    super(message);
+    this.name = 'PartialCloudSyncError';
+    this.committedBatches = committedBatches;
+    this.totalBatches = totalBatches;
+    this.causeError = causeError;
+  }
+}
+
+export function isPartialCloudSyncError(error: unknown): error is PartialCloudSyncError {
+  return error instanceof PartialCloudSyncError;
+}
 
 /** Per-document write queue to eliminate rapid-write setDoc/updateDoc race conditions. */
 const entryWriteQueues = new Map<string, Promise<void>>();
@@ -169,7 +234,11 @@ export async function ensureUserProfile(user: User): Promise<void> {
 
 export function subscribeUserEntries(
   uid: string,
-  onData: (state: TrackerState, cloudIds: Set<string>) => void,
+  onData: (
+    state: TrackerState,
+    canonicalIds: Set<string>,
+    legacyIds: Set<string>,
+  ) => void,
   onError: (err: Error) => void,
 ): Unsubscribe {
   const path = `users/${uid}/entries`;
@@ -182,7 +251,8 @@ export function subscribeUserEntries(
     entriesQuery,
     (snapshot) => {
       const entries: Record<string, UserEntry> = {};
-      const cloudIds = new Set<string>();
+      const canonicalIds = new Set<string>();
+      const legacyIds = new Set<string>();
 
       snapshot.forEach((docSnap) => {
         const rawId = docSnap.id;
@@ -206,7 +276,9 @@ export function subscribeUserEntries(
         });
 
         if (isCanonicalDoc) {
-          cloudIds.add(canonicalId);
+          canonicalIds.add(canonicalId);
+        } else if (isLegacyMediaId(rawId)) {
+          legacyIds.add(rawId);
         }
         // Prefer canonical IMDb-ID document over any legacy rank-keyed document
         if (isCanonicalDoc || !entries[canonicalId]) {
@@ -217,7 +289,7 @@ export function subscribeUserEntries(
         }
       });
 
-      onData({ version: 1, entries }, cloudIds);
+      onData({ version: 1, entries }, canonicalIds, legacyIds);
     },
     (error) => {
       try {
@@ -243,14 +315,14 @@ export function hasTrackedActivity(entry: UserEntry): boolean {
 
 /**
  * Persists a single entry update cleanly in per-document serialized order.
- * Returns `'deleted'` if an empty entry was removed, `'saved'` if created/updated,
- * or `'noop'` if nothing needed persistence.
+ * Reads the live CloudIdRegistry inside the queued task so snapshot updates
+ * can never cause stale-Set no-ops during rapid watch/unwatch toggles.
  */
 export async function saveEntryToFirestore(
   uid: string,
   mediaId: string,
   entry: UserEntry,
-  knownCloudIds: Set<string>,
+  registry: CloudIdRegistry,
 ): Promise<'saved' | 'deleted' | 'noop'> {
   if (!isValidUid(uid) || !isValidMediaId(mediaId)) return 'noop';
 
@@ -260,7 +332,7 @@ export async function saveEntryToFirestore(
     const path = `users/${uid}/entries/${mediaId}`;
     const entryRef = doc(db, 'users', uid, 'entries', mediaId);
     const sanitized = sanitizeTrackerEntryFields(entry);
-    const existsInCloud = knownCloudIds.has(mediaId);
+    const existsInCloud = registry.canonical.has(mediaId);
 
     // Clean up empty documents instead of leaving ghost rows in Firestore.
     if (!hasTrackedActivity({ ...sanitized, updatedAt: entry.updatedAt })) {
@@ -270,12 +342,12 @@ export async function saveEntryToFirestore(
       }
       try {
         await deleteDoc(entryRef);
-        knownCloudIds.delete(mediaId);
+        registry.canonical.delete(mediaId);
         outcome = 'deleted';
         return;
       } catch (error) {
         if (getErrorCode(error) === 'not-found') {
-          knownCloudIds.delete(mediaId);
+          registry.canonical.delete(mediaId);
           outcome = 'deleted';
           return;
         }
@@ -289,7 +361,7 @@ export async function saveEntryToFirestore(
           ...sanitized,
           updatedAt: serverTimestamp(),
         });
-        knownCloudIds.add(mediaId);
+        registry.canonical.add(mediaId);
         outcome = 'saved';
         return;
       } catch (error) {
@@ -307,7 +379,7 @@ export async function saveEntryToFirestore(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      knownCloudIds.add(mediaId);
+      registry.canonical.add(mediaId);
       outcome = 'saved';
     } catch (error) {
       // Recover cleanly if a concurrent tab/request created the document first
@@ -319,7 +391,7 @@ export async function saveEntryToFirestore(
             ...sanitized,
             updatedAt: serverTimestamp(),
           });
-          knownCloudIds.add(mediaId);
+          registry.canonical.add(mediaId);
           outcome = 'saved';
           return;
         } catch (retryError) {
@@ -336,7 +408,7 @@ export async function saveEntryToFirestore(
 export async function syncEntriesBatchToFirestore(
   uid: string,
   entries: Record<string, UserEntry>,
-  existingCloudIds: Set<string>,
+  registry: CloudIdRegistry,
 ): Promise<number> {
   if (!isValidUid(uid)) return 0;
 
@@ -348,10 +420,12 @@ export async function syncEntriesBatchToFirestore(
         const active = hasTrackedActivity({ ...sanitized, updatedAt: entry.updatedAt });
         return { mediaId, sanitized, active };
       })
-      .filter(({ mediaId, active }) => active || existingCloudIds.has(mediaId));
+      .filter(({ mediaId, active }) => active || registry.canonical.has(mediaId));
 
     if (prepared.length === 0) return 0;
 
+    const totalBatches = Math.ceil(prepared.length / BATCH_LIMIT);
+    let committedBatches = 0;
     const path = `users/${uid}/entries`;
     try {
       for (let i = 0; i < prepared.length; i += BATCH_LIMIT) {
@@ -362,7 +436,7 @@ export async function syncEntriesBatchToFirestore(
           const entryRef = doc(db, 'users', uid, 'entries', mediaId);
           if (!active) {
             batch.delete(entryRef);
-          } else if (existingCloudIds.has(mediaId)) {
+          } else if (registry.canonical.has(mediaId)) {
             batch.update(entryRef, {
               ...sanitized,
               updatedAt: serverTimestamp(),
@@ -379,17 +453,26 @@ export async function syncEntriesBatchToFirestore(
         }
 
         await batch.commit();
+        committedBatches += 1;
 
         for (const { mediaId, active } of chunk) {
           if (active) {
-            existingCloudIds.add(mediaId);
+            registry.canonical.add(mediaId);
           } else {
-            existingCloudIds.delete(mediaId);
+            registry.canonical.delete(mediaId);
           }
         }
       }
       return prepared.length;
     } catch (error) {
+      if (committedBatches > 0) {
+        throw new PartialCloudSyncError(
+          `Only ${committedBatches} of ${totalBatches} cloud batches succeeded.`,
+          committedBatches,
+          totalBatches,
+          error,
+        );
+      }
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   });
@@ -397,12 +480,12 @@ export async function syncEntriesBatchToFirestore(
 
 /**
  * Replaces the user's cloud entries to match an imported JSON backup exactly:
- * upserts active imported entries and deletes omitted cloud documents.
+ * upserts active imported entries and deletes omitted canonical & legacy cloud documents.
  */
 export async function replaceCloudEntries(
   uid: string,
   importedEntries: Record<string, UserEntry>,
-  existingCloudIds: Set<string>,
+  registry: CloudIdRegistry,
 ): Promise<number> {
   if (!isValidUid(uid)) return 0;
 
@@ -418,12 +501,16 @@ export async function replaceCloudEntries(
 
     const importedIdSet = new Set(activeImported.map((item) => item.mediaId));
 
-    const idsToDelete = Array.from(existingCloudIds).filter(
+    const canonicalToDelete = Array.from(registry.canonical).filter(
       (id) => isValidMediaId(id) && !importedIdSet.has(id),
+    );
+    const legacyToDelete = Array.from(registry.legacy).filter((id) =>
+      isLegacyMediaId(id),
     );
 
     type BatchOp =
-      | { kind: 'delete'; mediaId: string }
+      | { kind: 'delete-canonical'; mediaId: string }
+      | { kind: 'delete-legacy'; mediaId: string }
       | {
           kind: 'upsert';
           mediaId: string;
@@ -431,7 +518,12 @@ export async function replaceCloudEntries(
         };
 
     const ops: BatchOp[] = [
-      ...idsToDelete.map((mediaId): BatchOp => ({ kind: 'delete', mediaId })),
+      ...canonicalToDelete.map(
+        (mediaId): BatchOp => ({ kind: 'delete-canonical', mediaId }),
+      ),
+      ...legacyToDelete.map(
+        (mediaId): BatchOp => ({ kind: 'delete-legacy', mediaId }),
+      ),
       ...activeImported.map(
         ({ mediaId, sanitized }): BatchOp => ({ kind: 'upsert', mediaId, sanitized }),
       ),
@@ -439,6 +531,8 @@ export async function replaceCloudEntries(
 
     if (ops.length === 0) return 0;
 
+    const totalBatches = Math.ceil(ops.length / BATCH_LIMIT);
+    let committedBatches = 0;
     const path = `users/${uid}/entries`;
     try {
       for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
@@ -447,9 +541,9 @@ export async function replaceCloudEntries(
 
         for (const op of chunk) {
           const entryRef = doc(db, 'users', uid, 'entries', op.mediaId);
-          if (op.kind === 'delete') {
+          if (op.kind === 'delete-canonical' || op.kind === 'delete-legacy') {
             batch.delete(entryRef);
-          } else if (existingCloudIds.has(op.mediaId)) {
+          } else if (registry.canonical.has(op.mediaId)) {
             batch.update(entryRef, {
               ...op.sanitized,
               updatedAt: serverTimestamp(),
@@ -466,18 +560,29 @@ export async function replaceCloudEntries(
         }
 
         await batch.commit();
+        committedBatches += 1;
 
         for (const op of chunk) {
-          if (op.kind === 'delete') {
-            existingCloudIds.delete(op.mediaId);
+          if (op.kind === 'delete-canonical') {
+            registry.canonical.delete(op.mediaId);
+          } else if (op.kind === 'delete-legacy') {
+            registry.legacy.delete(op.mediaId);
           } else {
-            existingCloudIds.add(op.mediaId);
+            registry.canonical.add(op.mediaId);
           }
         }
       }
 
       return activeImported.length;
     } catch (error) {
+      if (committedBatches > 0) {
+        throw new PartialCloudSyncError(
+          `Only ${committedBatches} of ${totalBatches} cloud batches succeeded.`,
+          committedBatches,
+          totalBatches,
+          error,
+        );
+      }
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   });
@@ -485,29 +590,54 @@ export async function replaceCloudEntries(
 
 export async function clearAllCloudEntries(
   uid: string,
-  existingCloudIds: Set<string>,
+  registry: CloudIdRegistry,
 ): Promise<void> {
   if (!isValidUid(uid)) return;
 
   return runWithUidBatchLock(uid, async () => {
-    if (existingCloudIds.size === 0) return;
+    const canonicalIds = Array.from(registry.canonical).filter((id) =>
+      isValidMediaId(id),
+    );
+    const legacyIds = Array.from(registry.legacy).filter((id) =>
+      isLegacyMediaId(id),
+    );
 
-    const ids = Array.from(existingCloudIds).filter((id) => isValidMediaId(id));
+    const targets = [
+      ...canonicalIds.map((id) => ({ id, isLegacy: false })),
+      ...legacyIds.map((id) => ({ id, isLegacy: true })),
+    ];
+    if (targets.length === 0) return;
+
+    const totalBatches = Math.ceil(targets.length / BATCH_LIMIT);
+    let committedBatches = 0;
     const path = `users/${uid}/entries`;
 
     try {
-      for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
-        const chunk = ids.slice(i, i + BATCH_LIMIT);
+      for (let i = 0; i < targets.length; i += BATCH_LIMIT) {
+        const chunk = targets.slice(i, i + BATCH_LIMIT);
         const batch = writeBatch(db);
-        for (const mediaId of chunk) {
-          batch.delete(doc(db, 'users', uid, 'entries', mediaId));
+        for (const target of chunk) {
+          batch.delete(doc(db, 'users', uid, 'entries', target.id));
         }
         await batch.commit();
-        for (const mediaId of chunk) {
-          existingCloudIds.delete(mediaId);
+        committedBatches += 1;
+        for (const target of chunk) {
+          if (target.isLegacy) {
+            registry.legacy.delete(target.id);
+          } else {
+            registry.canonical.delete(target.id);
+          }
         }
       }
     } catch (error) {
+      if (committedBatches > 0) {
+        throw new PartialCloudSyncError(
+          `Only ${committedBatches} of ${totalBatches} cloud clear batches succeeded.`,
+          committedBatches,
+          totalBatches,
+          error,
+        );
+      }
       handleFirestoreError(error, OperationType.DELETE, path);
     }
   });

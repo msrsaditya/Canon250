@@ -1,10 +1,16 @@
 import { useRef, useState } from 'react';
 import { Cloud, Download, Star, Trash2, Upload } from 'lucide-react';
-import type { InsightsSummary, MediaItem, TrackerState } from '../types/media';
+import type {
+  CloudMutationResult,
+  InsightsSummary,
+  MediaItem,
+  TrackerState,
+} from '../types/media';
 import {
   formatRank,
   formatTotalHours,
   formatYearSpan,
+  hasEntryActivity,
   parseImportedTrackerState,
   serializeTrackerState,
 } from '../utils/trackerLogic';
@@ -18,8 +24,17 @@ interface InsightsViewProps {
   userEmail: string | null;
   onOpenAccount: () => void;
   onOpenDetail: (item: MediaItem, tab?: 'overview' | 'log') => void;
-  onImportState: (next: TrackerState) => Promise<boolean>;
-  onClearAll: () => Promise<boolean>;
+  onImportState: (next: TrackerState) => Promise<CloudMutationResult>;
+  onMergeImportState: (next: TrackerState) => Promise<CloudMutationResult>;
+  onClearAll: () => Promise<CloudMutationResult>;
+}
+
+interface PendingImport {
+  fileName: string;
+  state: TrackerState;
+  activeCount: number;
+  watchedCount: number;
+  watchlistCount: number;
 }
 
 type InsightsSectionTab = 'coverage' | 'ratings';
@@ -33,6 +48,7 @@ export function InsightsView({
   onOpenAccount,
   onOpenDetail,
   onImportState,
+  onMergeImportState,
   onClearAll,
 }: InsightsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -41,6 +57,7 @@ export function InsightsView({
     kind: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busyAction, setBusyAction] = useState<'import' | 'clear' | null>(null);
   const cloudMutationBlocked = isAuthenticated && !cloudReady;
@@ -62,32 +79,71 @@ export function InsightsView({
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setBusyAction('import');
     try {
       const text = await file.text();
       const { state, error } = parseImportedTrackerState(text);
       if (error || !state) {
+        setPendingImport(null);
         setImportMessage({ kind: 'error', text: error ?? 'Invalid backup file.' });
       } else {
-        const ok = await onImportState(state);
-        if (ok) {
-          const count = Object.values(state.entries).filter((en) => en.watched).length;
+        const entries = Object.values(state.entries);
+        const activeCount = entries.filter((en) => hasEntryActivity(en)).length;
+        const watchedCount = entries.filter((en) => en.watched).length;
+        const watchlistCount = entries.filter((en) => en.watchlist).length;
+        setImportMessage(null);
+        setPendingImport({
+          fileName: file.name,
+          state,
+          activeCount,
+          watchedCount,
+          watchlistCount,
+        });
+      }
+    } catch {
+      setPendingImport(null);
+      setImportMessage({ kind: 'error', text: 'Could not read selected file.' });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleConfirmImport = async (mode: 'merge' | 'replace') => {
+    if (!pendingImport) return;
+    setBusyAction('import');
+    try {
+      const result =
+        mode === 'merge'
+          ? await onMergeImportState(pendingImport.state)
+          : await onImportState(pendingImport.state);
+
+      if (result.ok) {
+        if (mode === 'merge') {
+          const updated = result.activeCount ?? 0;
           setImportMessage({
             kind: 'success',
-            text: `Imported tracker backup (${count} watched titles restored).`,
+            text:
+              updated === 0
+                ? 'Backup merged — all entries were already up to date.'
+                : `Merged ${updated} tracked ${updated === 1 ? 'title' : 'titles'} from "${pendingImport.fileName}".`,
           });
         } else {
           setImportMessage({
-            kind: 'error',
-            text: 'Could not sync imported backup to cloud. Your previous cloud archive was preserved.',
+            kind: 'success',
+            text: `Replaced progress with "${pendingImport.fileName}" (${pendingImport.activeCount} tracked · ${pendingImport.watchedCount} watched).`,
           });
         }
+        setPendingImport(null);
+      } else {
+        setImportMessage({
+          kind: 'error',
+          text: result.partial
+            ? result.message ??
+              'Import only partially synced to cloud before an error occurred. Retry to finish.'
+            : 'Could not sync imported backup to cloud. Your previous cloud archive was preserved.',
+        });
       }
-    } catch {
-      setImportMessage({ kind: 'error', text: 'Could not read selected file.' });
     } finally {
       setBusyAction(null);
-      e.target.value = '';
     }
   };
 
@@ -138,6 +194,50 @@ export function InsightsView({
           </button>
         </div>
       </section>
+
+      {pendingImport && (
+        <div
+          role="region"
+          aria-label="Confirm JSON backup import"
+          className="px-4 py-4 rounded-lg bg-[#14171F] border border-[#2C3140] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-1 min-w-0">
+            <p className="text-sm font-medium text-[#F3F2EE] truncate">
+              Ready to import “{pendingImport.fileName}”
+            </p>
+            <p className="text-xs text-[#9A9CA6] font-mono tabular-nums">
+              {pendingImport.activeCount} tracked {pendingImport.activeCount === 1 ? 'title' : 'titles'} ·{' '}
+              {pendingImport.watchedCount} watched · {pendingImport.watchlistCount} in watchlist
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={busyAction !== null || cloudMutationBlocked}
+              onClick={() => handleConfirmImport('merge')}
+              className="min-h-[40px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold bg-[#EAB308] text-[#0D0E11] hover:bg-[#F5C518] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+            >
+              {busyAction === 'import' ? 'Importing…' : 'Merge with Current'}
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null || cloudMutationBlocked}
+              onClick={() => handleConfirmImport('replace')}
+              className="min-h-[40px] sm:min-h-0 px-3.5 py-2 text-xs font-medium bg-transparent text-[#FCA5A5] border border-[#5B252A] hover:bg-[#2B1719] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+            >
+              Replace All Progress
+            </button>
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => setPendingImport(null)}
+              className="min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-medium text-[#8E919E] hover:text-white disabled:opacity-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {importMessage && (
         <div
@@ -202,12 +302,19 @@ export function InsightsView({
               />
             </div>
           </div>
-          <p className="mt-3 text-xs text-[#858894] font-mono tabular-nums">
-            {insights.shows.episodesLogged > 0
-              ? `${insights.shows.episodesLogged} ep (${formatTotalHours(insights.shows.totalMinutesWatched)})`
-              : '0 ep logged'}{' '}
-            · {insights.shows.watchlist} queued
-          </p>
+          <div className="mt-3 space-y-1">
+            <p className="text-xs text-[#858894] font-mono tabular-nums">
+              {insights.shows.episodesLogged > 0
+                ? `${insights.shows.episodesLogged} ep (${formatTotalHours(insights.shows.totalMinutesWatched)})`
+                : '0 ep logged'}{' '}
+              · {insights.shows.watchlist} queued
+            </p>
+            {insights.shows.watched > 0 && insights.shows.episodesLogged === 0 && (
+              <p className="text-[11px] text-[#737784]">
+                Log episodes in a show’s My Log tab to track watch time.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="pt-6 md:pt-0 md:pl-8 flex flex-col justify-between">
@@ -472,9 +579,9 @@ export function InsightsView({
                 onClick={async () => {
                   setBusyAction('clear');
                   try {
-                    const ok = await onClearAll();
+                    const result = await onClearAll();
                     setConfirmClear(false);
-                    if (ok) {
+                    if (result.ok) {
                       setImportMessage({
                         kind: 'success',
                         text: 'Cleared all tracked entries. Starting from 0 / 500.',
@@ -482,7 +589,10 @@ export function InsightsView({
                     } else {
                       setImportMessage({
                         kind: 'error',
-                        text: 'Could not clear cloud progress. Your existing entries were restored.',
+                        text: result.partial
+                          ? result.message ??
+                            'Cloud clear only partially completed. Click Clear All again to finish.'
+                          : 'Could not clear cloud progress. Your existing entries were restored.',
                       });
                     }
                   } finally {

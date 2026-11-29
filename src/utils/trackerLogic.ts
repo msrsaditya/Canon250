@@ -12,6 +12,7 @@ import {
   MAX_EPISODES_WATCHED,
   MAX_NOTES_LENGTH,
   MAX_REWATCH_COUNT,
+  isValidCalendarDate,
   isValidMediaId,
   sanitizeTrackerEntryFields,
 } from './firestorePayloads';
@@ -195,30 +196,65 @@ export function updateEntryDetails(
       ? Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(patch.episodesWatched)))
       : prev.episodesWatched;
 
+  const hasValidPatchDate =
+    typeof patch.watchedDate === 'string' && isValidCalendarDate(patch.watchedDate);
+  const resolvedPatchDate =
+    patch.watchedDate === undefined
+      ? prev.watchedDate
+      : patch.watchedDate === null || patch.watchedDate === ''
+        ? null
+        : hasValidPatchDate
+          ? patch.watchedDate
+          : prev.watchedDate;
+
   const settingWatchDate =
+    patch.watched === undefined && hasValidPatchDate && !prev.watched;
+
+  const clampedPatchRewatch =
+    patch.rewatchCount !== undefined
+      ? Math.max(0, Math.min(MAX_REWATCH_COUNT, Math.floor(patch.rewatchCount)))
+      : undefined;
+
+  const increasingRewatchFromZero =
     patch.watched === undefined &&
-    typeof patch.watchedDate === 'string' &&
-    patch.watchedDate.length === 10 &&
+    clampedPatchRewatch !== undefined &&
+    clampedPatchRewatch > 0 &&
     !prev.watched;
+
+  const clearingRewatchToZero =
+    patch.watched === undefined &&
+    clampedPatchRewatch !== undefined &&
+    clampedPatchRewatch === 0 &&
+    prev.watched;
 
   const nextWatched =
     patch.watched !== undefined
       ? patch.watched
-      : settingWatchDate
-        ? true
-        : prev.watched;
+      : clearingRewatchToZero
+        ? false
+        : settingWatchDate || increasingRewatchFromZero
+          ? true
+          : prev.watched;
+
   const nextWatchlist =
     patch.watchlist !== undefined
       ? patch.watchlist
-      : settingWatchDate
+      : settingWatchDate || increasingRewatchFromZero
         ? false
         : prev.watchlist;
+
   const nextWatchedDate =
-    patch.watchedDate !== undefined ? patch.watchedDate : prev.watchedDate;
+    patch.watchedDate !== undefined
+      ? resolvedPatchDate
+      : clearingRewatchToZero
+        ? null
+        : increasingRewatchFromZero
+          ? prev.watchedDate ?? todayDateString(now)
+          : prev.watchedDate;
 
   const nextRewatch =
-    patch.rewatchCount !== undefined
-      ? Math.max(0, Math.min(MAX_REWATCH_COUNT, Math.floor(patch.rewatchCount)))
+    clampedPatchRewatch !== undefined
+      ? clampedPatchRewatch
       : settingWatchDate
         ? Math.max(1, prev.rewatchCount)
         : prev.rewatchCount;

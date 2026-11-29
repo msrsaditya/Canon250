@@ -9,6 +9,7 @@ export const MAX_EPISODES_WATCHED = 2000;
 
 export const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
 export const MEDIA_ID_REGEX = /^tt[0-9]{7,10}$/;
+export const LEGACY_MEDIA_ID_REGEX = /^(movie|tv)-[0-9]{3}$/;
 export const WATCHED_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 export interface SanitizedUserProfileFields {
@@ -41,6 +42,34 @@ export function isValidMediaId(mediaId: unknown): mediaId is string {
     mediaId.length >= 9 &&
     mediaId.length <= 12 &&
     MEDIA_ID_REGEX.test(mediaId)
+  );
+}
+
+export function isLegacyMediaId(mediaId: unknown): mediaId is string {
+  return (
+    typeof mediaId === 'string' &&
+    mediaId.length >= 6 &&
+    mediaId.length <= 16 &&
+    LEGACY_MEDIA_ID_REGEX.test(mediaId)
+  );
+}
+
+export function isValidCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length !== 10 || !WATCHED_DATE_REGEX.test(value)) {
+    return false;
+  }
+  const [yearStr, monthStr, dayStr] = value.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  if (year < 1888 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
   );
 }
 
@@ -89,14 +118,7 @@ export function sanitizeTrackerEntryFields(
     }
   }
 
-  let watchedDate: string | null = null;
-  if (
-    typeof entry.watchedDate === 'string' &&
-    entry.watchedDate.length === 10 &&
-    WATCHED_DATE_REGEX.test(entry.watchedDate)
-  ) {
-    watchedDate = entry.watchedDate;
-  }
+  const watchedDate = isValidCalendarDate(entry.watchedDate) ? entry.watchedDate : null;
 
   const rawRewatch =
     typeof entry.rewatchCount === 'number' && Number.isFinite(entry.rewatchCount)

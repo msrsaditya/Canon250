@@ -46,7 +46,9 @@ export function useDialogA11y(
 
     const container = containerRef.current;
     if (container) {
-      const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((node) => node.offsetParent !== null);
       const firstTarget = focusables[0] ?? container;
       firstTarget.focus({ preventScroll: true });
     }

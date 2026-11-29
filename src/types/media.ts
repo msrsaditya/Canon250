@@ -107,3 +107,11 @@ export interface PickNextCriteria {
   decade: string;
   maxRuntimeMins: number | null;
 }
+
+export interface CloudMutationResult {
+  ok: boolean;
+  partial?: boolean;
+  activeCount?: number;
+  message?: string;
+}
+

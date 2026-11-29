@@ -29,6 +29,10 @@ service cloud.firestore {
       return mediaId is string && mediaId.size() >= 9 && mediaId.size() <= 12 && mediaId.matches('^tt[0-9]{7,10}$');
     }
 
+    function isLegacyMediaId(mediaId) {
+      return mediaId is string && mediaId.size() >= 6 && mediaId.size() <= 16 && mediaId.matches('^(movie|tv)-[0-9]{3}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -197,10 +201,10 @@ service cloud.firestore {
             ])
           );
 
-        // Allow verified owner to delete entries even if parent profile was deleted first (prevents orphaned docs)
+        // Allow verified owner to delete canonical or legacy rank-keyed entries even if parent profile was deleted first
         allow delete: if isVerifiedUser()
           && isValidId(userId)
-          && isValidMediaId(mediaId)
+          && (isValidMediaId(mediaId) || isLegacyMediaId(mediaId))
           && isOwner(userId);
       }
     }

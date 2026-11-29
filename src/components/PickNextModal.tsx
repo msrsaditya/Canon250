@@ -230,7 +230,8 @@ export function PickNextModal({
                 <div className="relative rounded-lg overflow-hidden border border-[#1E212B] bg-[#0D0E11]">
                   <img
                     src={backdropSrc}
-                    alt={`Backdrop for ${selectedItem.title}`}
+                    alt=""
+                    aria-hidden="true"
                     referrerPolicy="no-referrer"
                     loading="eager"
                     decoding="async"

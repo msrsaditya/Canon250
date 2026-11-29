@@ -521,6 +521,31 @@ test('updateEntryDetails clamps notes and rewatchCount and auto-watches on watch
   assert.equal(state.entries[movie.id].watchedDate, '2026-10-15');
 });
 
+test('updateEntryDetails syncs rewatchCount 0->1 and 1->0 with watched status and rejects impossible dates', () => {
+  const movie = TOP_250_MOVIES[5];
+  const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+  let state = toggleWatchlist(createEmptyTrackerState(), movie, fixedNow);
+
+  // Impossible calendar date must not auto-mark watched or store invalid date
+  state = updateEntryDetails(state, movie, { watchedDate: '2026-02-30' }, fixedNow);
+  assert.equal(state.entries[movie.id].watched, false);
+  assert.equal(state.entries[movie.id].watchedDate, null);
+
+  // Incrementing viewings 0 -> 1 auto-marks watched, removes watchlist, sets watchedDate
+  state = updateEntryDetails(state, movie, { rewatchCount: 1 }, fixedNow);
+  assert.equal(state.entries[movie.id].watched, true);
+  assert.equal(state.entries[movie.id].watchlist, false);
+  assert.equal(state.entries[movie.id].rewatchCount, 1);
+  assert.equal(state.entries[movie.id].watchedDate, '2026-11-29');
+
+  // Decrementing viewings 1 -> 0 unmarks watched and clears watchedDate
+  state = updateEntryDetails(state, movie, { rewatchCount: 0 }, fixedNow);
+  assert.equal(state.entries[movie.id].watched, false);
+  assert.equal(state.entries[movie.id].rewatchCount, 0);
+  assert.equal(state.entries[movie.id].watchedDate, null);
+  assert.equal(hasEntryActivity(state.entries[movie.id]), false);
+});
+
 test('mergeTrackerStates performs field-level preservation without wiping cloud notes or ratings', () => {
   const movieA = TOP_250_MOVIES[0];
   const movieB = TOP_250_MOVIES[1];

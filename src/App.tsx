@@ -15,6 +15,7 @@ import {
 } from './data/catalog';
 import type {
   ActiveTab,
+  CloudMutationResult,
   FilterOptions,
   MediaItem,
   TrackerState,
@@ -40,12 +41,17 @@ import {
 import { useAuth } from './context/AuthContext';
 import { getFriendlyErrorMessage } from './utils/firestoreErrors';
 import {
+  type CloudIdRegistry,
   clearAllCloudEntries,
+  clearCloudIdRegistry,
+  createCloudIdRegistry,
   ensureUserProfile,
   hasTrackedActivity,
+  isPartialCloudSyncError,
   replaceCloudEntries,
   saveEntryToFirestore,
   subscribeUserEntries,
+  syncCloudIdRegistryInPlace,
   syncEntriesBatchToFirestore,
 } from './services/firestoreSync';
 import { Header } from './components/Header';
@@ -115,8 +121,9 @@ export default function App() {
   const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
   const [cloudReady, setCloudReady] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [syncAttempt, setSyncAttempt] = useState<number>(0);
   const [importingLocal, setImportingLocal] = useState<boolean>(false);
-  const cloudEntryIdsRef = useRef<Set<string>>(new Set());
+  const cloudRegistryRef = useRef<CloudIdRegistry>(createCloudIdRegistry());
   const cloudStateRef = useRef<TrackerState>(cloudState);
   cloudStateRef.current = cloudState;
   const catalogToolbarRef = useRef<HTMLDivElement | null>(null);
@@ -181,7 +188,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady) return;
     if (!user) {
-      cloudEntryIdsRef.current = new Set();
+      clearCloudIdRegistry(cloudRegistryRef.current);
       setCloudState({ version: 1, entries: {} });
       setCloudSyncing(false);
       setCloudReady(false);
@@ -203,9 +210,9 @@ export default function App() {
 
         unsubscribe = subscribeUserEntries(
           user.uid,
-          (nextState, cloudIds) => {
+          (nextState, canonicalIds, legacyIds) => {
             if (cancelled) return;
-            cloudEntryIdsRef.current = cloudIds;
+            syncCloudIdRegistryInPlace(cloudRegistryRef.current, canonicalIds, legacyIds);
             setCloudState(nextState);
             setCloudSyncing(false);
             setCloudReady(true);
@@ -228,7 +235,11 @@ export default function App() {
       cancelled = true;
       if (unsubscribe) unsubscribe();
     };
-  }, [authReady, user]);
+  }, [authReady, user, syncAttempt]);
+
+  const handleRetryCloudSync = useCallback(() => {
+    setSyncAttempt((prev) => prev + 1);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -306,7 +317,7 @@ export default function App() {
         user.uid,
         mediaId,
         nextEntry,
-        cloudEntryIdsRef.current,
+        cloudRegistryRef.current,
       )
         .then(() => {
           setCloudError(null);
@@ -331,11 +342,19 @@ export default function App() {
     [showToast, user],
   );
 
+  const notifyCloudUnavailable = useCallback(() => {
+    showToast(
+      cloudError
+        ? 'Cloud sync failed — click Retry in the banner above to reconnect.'
+        : 'Syncing your cloud archive… please wait a moment.',
+    );
+  }, [cloudError, showToast]);
+
   const applyEntryMutation = useCallback(
     (mediaId: string, mutate: (prev: TrackerState) => TrackerState): boolean => {
       if (isAuthenticated && user) {
         if (!cloudReady) {
-          showToast('Syncing your cloud archive… please wait a moment.');
+          notifyCloudUnavailable();
           return false;
         }
         const previousEntry = cloudStateRef.current.entries[mediaId];
@@ -352,7 +371,7 @@ export default function App() {
         return true;
       }
     },
-    [cloudReady, isAuthenticated, persistSingleEntry, showToast, user],
+    [cloudReady, isAuthenticated, notifyCloudUnavailable, persistSingleEntry, user],
   );
 
   const handleSelectTab = useCallback((tab: ActiveTab) => {
@@ -430,11 +449,15 @@ export default function App() {
   );
 
   const handleImportState = useCallback(
-    async (next: TrackerState): Promise<boolean> => {
+    async (next: TrackerState): Promise<CloudMutationResult> => {
+      const activeCount = Object.values(next.entries).filter((entry) =>
+        hasTrackedActivity(entry),
+      ).length;
+
       if (isAuthenticated && user) {
         if (!cloudReady) {
-          showToast('Syncing your cloud archive… please wait a moment.');
-          return false;
+          notifyCloudUnavailable();
+          return { ok: false, partial: false };
         }
         const previousCloudState = cloudStateRef.current;
         cloudStateRef.current = next;
@@ -443,57 +466,132 @@ export default function App() {
           const count = await replaceCloudEntries(
             user.uid,
             next.entries,
-            cloudEntryIdsRef.current,
+            cloudRegistryRef.current,
           );
           setCloudError(null);
           showToast(
-            `Synced ${count} ${count === 1 ? 'title' : 'titles'} from backup to cloud`,
+            `Replaced cloud archive with ${count} tracked ${count === 1 ? 'title' : 'titles'}`,
           );
-          return true;
+          return { ok: true, activeCount: count };
         } catch (err) {
+          if (isPartialCloudSyncError(err)) {
+            const msg = `Only ${err.committedBatches} of ${err.totalBatches} cloud batches synced before an error occurred. Retry the import to finish.`;
+            setCloudError(msg);
+            showToast('Import partially synced — please retry to finish.');
+            return { ok: false, partial: true, message: msg };
+          }
           cloudStateRef.current = previousCloudState;
           setCloudState(previousCloudState);
           setCloudError(getFriendlyErrorMessage(err));
           showToast('Failed to sync imported backup.');
-          return false;
+          return { ok: false, partial: false };
         }
       } else {
         setLocalState(next);
-        showToast('Imported local archive');
-        return true;
+        showToast(
+          `Replaced local archive (${activeCount} tracked ${activeCount === 1 ? 'title' : 'titles'})`,
+        );
+        return { ok: true, activeCount };
       }
     },
-    [cloudReady, isAuthenticated, showToast, user],
+    [cloudReady, isAuthenticated, notifyCloudUnavailable, showToast, user],
   );
 
-  const handleClearAll = useCallback(async (): Promise<boolean> => {
+  const handleMergeImportState = useCallback(
+    async (imported: TrackerState): Promise<CloudMutationResult> => {
+      if (isAuthenticated && user) {
+        if (!cloudReady) {
+          notifyCloudUnavailable();
+          return { ok: false, partial: false };
+        }
+        const previousCloudState = cloudStateRef.current;
+        const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(
+          imported,
+          previousCloudState,
+        );
+
+        if (mergedCount === 0) {
+          showToast('Your cloud archive already includes everything in this backup.');
+          return { ok: true, activeCount: 0 };
+        }
+
+        const nextCloudState: TrackerState = { version: 1, entries: mergedEntries };
+        cloudStateRef.current = nextCloudState;
+        setCloudState(nextCloudState);
+        try {
+          await syncEntriesBatchToFirestore(
+            user.uid,
+            entriesToUpload,
+            cloudRegistryRef.current,
+          );
+          setCloudError(null);
+          showToast(
+            `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your cloud archive`,
+          );
+          return { ok: true, activeCount: mergedCount };
+        } catch (err) {
+          if (isPartialCloudSyncError(err)) {
+            const msg = `Only ${err.committedBatches} of ${err.totalBatches} cloud merge batches succeeded. Retry the merge to finish.`;
+            setCloudError(msg);
+            showToast('Merge partially synced — please retry to finish.');
+            return { ok: false, partial: true, message: msg };
+          }
+          cloudStateRef.current = previousCloudState;
+          setCloudState(previousCloudState);
+          setCloudError(getFriendlyErrorMessage(err));
+          showToast('Failed to merge imported backup.');
+          return { ok: false, partial: false };
+        }
+      } else {
+        const { mergedEntries, mergedCount } = mergeTrackerStates(imported, localState);
+        if (mergedCount > 0) {
+          setLocalState({ version: 1, entries: mergedEntries });
+        }
+        showToast(
+          mergedCount === 0
+            ? 'Your archive already includes everything in this backup.'
+            : `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your archive`,
+        );
+        return { ok: true, activeCount: mergedCount };
+      }
+    },
+    [cloudReady, isAuthenticated, localState, notifyCloudUnavailable, showToast, user],
+  );
+
+  const handleClearAll = useCallback(async (): Promise<CloudMutationResult> => {
     if (isAuthenticated && user) {
       if (!cloudReady) {
-        showToast('Syncing your cloud archive… please wait a moment.');
-        return false;
+        notifyCloudUnavailable();
+        return { ok: false, partial: false };
       }
       const previousCloudState = cloudStateRef.current;
       const empty = createEmptyTrackerState();
       cloudStateRef.current = empty;
       setCloudState(empty);
       try {
-        await clearAllCloudEntries(user.uid, cloudEntryIdsRef.current);
+        await clearAllCloudEntries(user.uid, cloudRegistryRef.current);
         setCloudError(null);
         showToast('Cleared all cloud progress');
-        return true;
+        return { ok: true };
       } catch (err) {
+        if (isPartialCloudSyncError(err)) {
+          const msg = `Only ${err.committedBatches} of ${err.totalBatches} cloud clear batches succeeded. Click Clear All again to remove remaining entries.`;
+          setCloudError(msg);
+          showToast('Cloud clear partially completed — retry to finish.');
+          return { ok: false, partial: true, message: msg };
+        }
         cloudStateRef.current = previousCloudState;
         setCloudState(previousCloudState);
         setCloudError(getFriendlyErrorMessage(err));
         showToast('Could not clear cloud progress.');
-        return false;
+        return { ok: false, partial: false };
       }
     } else {
       setLocalState(createEmptyTrackerState());
       showToast('Cleared local progress');
-      return true;
+      return { ok: true };
     }
-  }, [cloudReady, isAuthenticated, showToast, user]);
+  }, [cloudReady, isAuthenticated, notifyCloudUnavailable, showToast, user]);
 
   const handleSyncLocalToCloud = useCallback(async () => {
     if (!user || !cloudReady) return;
@@ -514,7 +612,7 @@ export default function App() {
       await syncEntriesBatchToFirestore(
         user.uid,
         entriesToUpload,
-        cloudEntryIdsRef.current,
+        cloudRegistryRef.current,
       );
       const nextCloudState: TrackerState = { version: 1, entries: mergedEntries };
       cloudStateRef.current = nextCloudState;
@@ -525,8 +623,15 @@ export default function App() {
         `Merged ${mergedCount} local ${mergedCount === 1 ? 'title' : 'titles'} into your cloud account`,
       );
     } catch (err) {
-      setCloudError(getFriendlyErrorMessage(err));
-      showToast('Could not merge local progress.');
+      if (isPartialCloudSyncError(err)) {
+        setCloudError(
+          `Only ${err.committedBatches} of ${err.totalBatches} merge batches succeeded. Click Merge again to finish uploading remaining local titles.`,
+        );
+        showToast('Merge partially completed — retry to finish.');
+      } else {
+        setCloudError(getFriendlyErrorMessage(err));
+        showToast('Could not merge local progress.');
+      }
     } finally {
       setImportingLocal(false);
     }
@@ -558,9 +663,18 @@ export default function App() {
       {cloudError && (
         <div
           role="alert"
-          className="bg-[#2B1719] border-b border-[#5B252A] px-4 py-2.5 text-center text-xs text-[#FCA5A5]"
+          className="bg-[#2B1719] border-b border-[#5B252A] px-4 py-2.5 text-xs text-[#FCA5A5] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
         >
-          {cloudError}
+          <span>{cloudError}</span>
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={handleRetryCloudSync}
+              className="px-2.5 py-1 text-xs font-semibold text-[#F3F2EE] bg-[#441E22] hover:bg-[#5B252A] border border-[#7A3239] rounded transition-colors cursor-pointer"
+            >
+              Retry sync
+            </button>
+          )}
         </div>
       )}
 
@@ -689,6 +803,7 @@ export default function App() {
             onOpenAccount={() => setAccountModalOpen(true)}
             onOpenDetail={openDetail}
             onImportState={handleImportState}
+            onMergeImportState={handleMergeImportState}
             onClearAll={handleClearAll}
           />
         )}
@@ -741,6 +856,7 @@ export default function App() {
           localActivityCount={localActivityCount}
           importingLocal={importingLocal}
           onSyncLocalToCloud={handleSyncLocalToCloud}
+          onRetrySync={handleRetryCloudSync}
         />
       )}
 

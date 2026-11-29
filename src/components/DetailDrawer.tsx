@@ -84,12 +84,13 @@ export function DetailDrawer({
   }, []);
 
   const normalizedDraft = notesDraft.trim().slice(0, MAX_NOTES_LENGTH);
-  const hasUnsavedNotes = normalizedDraft !== entry.notes;
+  const normalizedStoredNotes = entry.notes.trim().slice(0, MAX_NOTES_LENGTH);
+  const hasUnsavedNotes = normalizedDraft !== normalizedStoredNotes;
 
   const commitNotesIfDirty = useCallback(
     (showNotice = false) => {
       const nextNotes = notesDraft.trim().slice(0, MAX_NOTES_LENGTH);
-      if (nextNotes !== entry.notes) {
+      if (nextNotes !== entry.notes.trim().slice(0, MAX_NOTES_LENGTH)) {
         onUpdateDetails(item, { notes: nextNotes });
       }
       if (showNotice) {
@@ -225,7 +226,8 @@ export function DetailDrawer({
         >
           <img
             src={stillSrc}
-            alt={`Backdrop still for ${item.title}`}
+            alt=""
+            aria-hidden="true"
             referrerPolicy="no-referrer"
             loading="eager"
             decoding="async"
@@ -236,7 +238,9 @@ export function DetailDrawer({
                   : 'fallback',
               )
             }
-            className="w-full h-full object-cover object-center opacity-65"
+            className={`w-full h-full object-cover opacity-65 ${
+              usingExternalBackdrop ? 'object-center' : 'object-[center_35%]'
+            }`}
           />
           <div
             aria-hidden="true"

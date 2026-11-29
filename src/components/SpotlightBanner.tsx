@@ -41,11 +41,6 @@ export function SpotlightBanner({
       ? resizedBackdropUrl
       : rawBackdropUrl
     : fallbackSrc;
-  const imageAlt = usingExternalBackdrop
-    ? `Still frame from ${item.title}`
-    : item.type === 'movie'
-      ? 'Atmospheric 35mm cinema still'
-      : 'Private film archive screening room';
 
   const conciseMeta = [
     formatYearSpan(item),
@@ -97,7 +92,8 @@ export function SpotlightBanner({
       <div className="absolute inset-0">
         <img
           src={imageSrc}
-          alt={imageAlt}
+          alt=""
+          aria-hidden="true"
           referrerPolicy="no-referrer"
           loading="eager"
           decoding="async"

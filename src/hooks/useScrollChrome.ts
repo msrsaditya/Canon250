@@ -42,11 +42,23 @@ export function useScrollChrome({
   }, [resetKey, revealChrome]);
 
   useEffect(() => {
+    const currentY = typeof window !== 'undefined' ? window.scrollY : 0;
     if (forceVisible || !isMobile) {
+      stateRef.current = createInitialScrollChromeState(currentY);
       setChromeVisible(true);
       if (!isMobile) {
         setShowBackToTop(false);
       }
+    } else {
+      // Re-anchor scroll hysteresis at the current position when an overlay closes
+      // so the next downward scroll hides mobile chrome smoothly instead of getting stuck.
+      stateRef.current = {
+        ...stateRef.current,
+        chromeVisible: true,
+        lastScrollY: currentY,
+        anchorScrollY: currentY,
+      };
+      setChromeVisible(true);
     }
   }, [forceVisible, isMobile]);
 
