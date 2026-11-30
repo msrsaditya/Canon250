@@ -139,7 +139,7 @@ service cloud.firestore {
         && data.watchlist is bool
         && (
           data.personalRating == null ||
-          (data.personalRating is int && data.personalRating >= 1 && data.personalRating <= 10)
+          (data.personalRating is number && data.personalRating >= 1 && data.personalRating <= 10)
         )
         && (
           data.watchedDate == null ||

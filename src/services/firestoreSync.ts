@@ -457,9 +457,6 @@ export function hasTrackedActivity(entry: UserEntry): boolean {
     entry.watched ||
     entry.watchlist ||
     entry.personalRating !== null ||
-    entry.watchedDate !== null ||
-    entry.rewatchCount > 0 ||
-    entry.episodesWatched > 0 ||
     entry.notes.trim().length > 0
   );
 }

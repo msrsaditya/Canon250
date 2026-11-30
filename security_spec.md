@@ -15,7 +15,7 @@
 7. **Strict Schema & Volumetric Bounds**:
    - No ghost/shadow fields (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update).
    - `displayName.size() <= 100`, `photoURL.size() <= 500` (must be `""` or match `^https?://.*`), `username` must be `""` or match `^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$`, `notes.size() <= 2000`.
-   - `personalRating` must be `null` or integer `1..10`.
+   - `personalRating` must be `null` or number `1..10` (tenths precision `1.0..10.0`).
    - `rewatchCount` must be integer `0..99`.
    - `episodesWatched` must be integer `0..2000`.
    - `mediaId` on create/update/get must match `^tt[0-9]{7,10}$` (length 9..12).
@@ -28,9 +28,9 @@
 3. **Cross-Tenant Profile Read (PII Isolation)**: User `bob` reading `/users/alice` -> `PERMISSION_DENIED`.
 4. **Username Collection Scraping**: Listing `/usernames` as any user or unauthenticated client -> `PERMISSION_DENIED`.
 5. **Username Hijacking / Email Spoofing**: User `bob` creating `/usernames/alice_handle` with `uid: 'alice'` or `email: 'victim@example.com'` (not matching `request.auth.token.email.lower()`) -> `PERMISSION_DENIED`.
-6. **Username Reservation Overwrite / Mutation**: User `alice` or `bob` updating an existing `/usernames/kubrick_fan` document -> `PERMISSION_DENIED`.
+6. **Username Reservation Overwrite / Mutation**: User `alice` or `bob` updating an existing `/usernames/john_doe` document -> `PERMISSION_DENIED`.
 7. **Cross-Tenant Entry Spoofing & Identity Spoofing**: User `bob` creating `/users/alice/entries/tt0111161` or `alice` setting `ownerId: 'bob'` -> `PERMISSION_DENIED`.
-8. **Ghost / Shadow Field Injection**: Creating `/users/alice` or `/usernames/cinephile` with extra field `isAdmin: true` -> `PERMISSION_DENIED`.
+8. **Ghost / Shadow Field Injection**: Creating `/users/alice` or `/usernames/jane_doe` with extra field `isAdmin: true` -> `PERMISSION_DENIED`.
 9. **Orphaned Entry Write (Master Gate Bypass)**: Creating `/users/alice/entries/tt0111161` when `/users/alice` parent document does not exist -> `PERMISSION_DENIED`.
 10. **ID Poisoning & Dangerous URL Scheme**: Creating `/users/alice/entries/../../malicious_1500_char_id`, `/usernames/A..B`, or `photoURL: "javascript:alert(1)"` -> `PERMISSION_DENIED`.
 11. **Value Poisoning & Oversized Notes**: Updating `personalRating` to `999` or `"ten"`, or `notes` with 10,000 chars (`> 2000`) -> `PERMISSION_DENIED`.

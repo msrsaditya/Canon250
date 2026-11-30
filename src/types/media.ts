@@ -13,6 +13,15 @@ export type SortOption =
   | 'title-asc'
   | 'runtime-asc';
 
+export type PickNextSortOption =
+  | 'random'
+  | 'rank-asc'
+  | 'rating-desc'
+  | 'my-rating-desc'
+  | 'year-desc'
+  | 'year-asc'
+  | 'runtime-asc';
+
 export type ViewMode = 'table' | 'grid';
 
 export type ShowType = 'TV Series' | 'TV Mini Series';
@@ -49,10 +58,10 @@ export interface MediaItem {
 export interface UserEntry {
   watched: boolean;
   watchlist: boolean;
-  personalRating: number | null; // 1 to 10
-  watchedDate: string | null; // YYYY-MM-DD
-  rewatchCount: number;
-  episodesWatched: number; // For TV shows
+  personalRating: number | null; // 1.0 to 10.0 in 0.1 steps
+  watchedDate: string | null; // Retained as null for backwards-compatible cloud/backup schema
+  rewatchCount: number; // Retained as 0 for backwards-compatible cloud/backup schema
+  episodesWatched: number; // Retained as 0 for backwards-compatible cloud/backup schema
   notes: string;
   updatedAt: string; // ISO string
 }
@@ -83,37 +92,61 @@ export interface ListSummary {
   watchlist: number;
   unwatched: number;
   percentage: number;
-  totalMinutesWatched: number;
-  totalViewings: number;
-  rewatchesLogged: number;
-  episodesLogged: number;
-  episodesWithoutRuntime: number;
+  totalMinutesWatched: number; // Movies only; 0 for TV shows
+  totalCatalogMinutes: number; // Movies only; 0 for TV shows
+  remainingMinutes: number; // Movies only; 0 for TV shows
   ratedCount: number;
-  personalRatingSum: number;
+  personalRatingTenthsSum: number;
   imdbRatingTenthsSum: number;
+  absDiffTenthsSum: number;
+  agreedCount: number; // Rated titles within ±0.5 of IMDb
   personalAvgRating: number | null;
   imdbAvgOfRated: number | null;
   ratingDelta: number | null;
+  meanAbsDiff: number | null;
+  agreementRate: number | null;
 }
 
 export interface RatingDistributionRow {
-  score: number;
+  score: number; // 1..10 band
+  label: string;
+  rangeLabel: string;
   count: number;
   percentage: number;
 }
 
-export interface InsightsSummary {
-  movies: ListSummary;
-  shows: ListSummary;
-  combined: ListSummary;
+export interface DivergenceItem {
+  item: MediaItem;
+  entry: UserEntry;
+  personalRating: number;
+  imdbRating: number;
+  diffTenths: number;
+  delta: number;
+}
+
+export interface FormatInsights {
+  mediaType: MediaType;
+  summary: ListSummary;
   decades: BucketStat[];
   genres: BucketStat[];
   ratingDistribution: RatingDistributionRow[];
-  topFavorites: Array<{ item: MediaItem; entry: UserEntry }>;
+  topFavorites: DivergenceItem[];
+  highestOverImdb: DivergenceItem[];
+  lowestUnderImdb: DivergenceItem[];
+  highestUnwatched: MediaItem | null;
+  topGapGenre: BucketStat | null;
+  topGapDecade: BucketStat | null;
+}
+
+export interface InsightsSummary {
+  movies: FormatInsights;
+  shows: FormatInsights;
 }
 
 export interface PickNextCriteria {
   type: 'either' | 'movie' | 'tv';
+  status: StatusFilter;
+  sort: PickNextSortOption;
   genre: string;
   decade: string;
   maxRuntimeMins: number | null;
@@ -125,4 +158,3 @@ export interface CloudMutationResult {
   activeCount?: number;
   message?: string;
 }
-

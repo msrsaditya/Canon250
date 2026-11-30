@@ -18,6 +18,7 @@ import type {
   CloudMutationResult,
   FilterOptions,
   MediaItem,
+  MediaType,
   TrackerState,
   UserEntry,
   ViewMode,
@@ -29,7 +30,6 @@ import {
   filterAndSortItems,
   getEntry,
   getNextUnwatchedSpotlight,
-  logRewatch,
   mergeTrackerStates,
   parseImportedTrackerState,
   serializeTrackerState,
@@ -66,6 +66,7 @@ import { InsightsView } from './components/InsightsView';
 import { PickNextModal } from './components/PickNextModal';
 import { AccountModal } from './components/AccountModal';
 import { useScrollChrome } from './hooks/useScrollChrome';
+import { useSmoothScroll } from './hooks/useSmoothScroll';
 
 const DEFAULT_FILTERS: FilterOptions = {
   query: '',
@@ -111,6 +112,7 @@ function loadInitialTrackerState(): TrackerState {
 export default function App() {
   const { user, authReady, isEmailVerified, refreshVerificationStatus } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('movies');
+  const [lastCatalogFormat, setLastCatalogFormat] = useState<MediaType>('movie');
   const [localState, setLocalState] = useState<TrackerState>(() =>
     loadInitialTrackerState(),
   );
@@ -155,6 +157,8 @@ export default function App() {
   const trackerStateRef = useRef<TrackerState>(trackerState);
   trackerStateRef.current = trackerState;
   const hasOverlayOpen = Boolean(selectedItemId || pickNextOpen || accountModalOpen);
+
+  useSmoothScroll({ disabled: hasOverlayOpen });
 
   const { chromeVisible, showBackToTop, revealChrome } = useScrollChrome({
     forceVisible: hasOverlayOpen,
@@ -400,6 +404,8 @@ export default function App() {
 
   const handleSelectTab = useCallback((tab: ActiveTab) => {
     setActiveTab(tab);
+    if (tab === 'movies') setLastCatalogFormat('movie');
+    if (tab === 'shows') setLastCatalogFormat('tv');
     setFilters(DEFAULT_FILTERS);
     setPage(1);
     setShowAll(false);
@@ -430,15 +436,6 @@ export default function App() {
     [applyEntryMutation, showToast],
   );
 
-  const handleLogRewatch = useCallback(
-    (item: MediaItem) => {
-      if (applyEntryMutation(item.id, (prev) => logRewatch(prev, item))) {
-        showToast(`Logged rewatch for "${item.title}"`);
-      }
-    },
-    [applyEntryMutation, showToast],
-  );
-
   const handleToggleWatchlist = useCallback(
     (item: MediaItem) => {
       const wasQueued = Boolean(trackerStateRef.current.entries[item.id]?.watchlist);
@@ -461,12 +458,7 @@ export default function App() {
   );
 
   const handleUpdateDetails = useCallback(
-    (
-      item: MediaItem,
-      patch: Partial<
-        Pick<UserEntry, 'notes' | 'watchedDate' | 'rewatchCount' | 'episodesWatched'>
-      >,
-    ) => {
+    (item: MediaItem, patch: Partial<Pick<UserEntry, 'notes'>>) => {
       applyEntryMutation(item.id, (prev) => updateEntryDetails(prev, item, patch));
     },
     [applyEntryMutation],
@@ -840,7 +832,6 @@ export default function App() {
             allItems={ALL_MEDIA}
             trackerState={trackerState}
             onToggleWatched={handleToggleWatched}
-            onLogRewatch={handleLogRewatch}
             onToggleWatchlist={handleToggleWatchlist}
             onOpenDetail={openDetail}
             onBrowseCatalog={() => handleSelectTab('movies')}
@@ -850,6 +841,7 @@ export default function App() {
         {activeTab === 'insights' && insights && (
           <InsightsView
             insights={insights}
+            initialFormat={lastCatalogFormat}
             trackerState={trackerState}
             isAuthenticated={isCloudSyncEnabled}
             cloudReady={cloudReady}
@@ -863,13 +855,11 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mt-12 sm:mt-16 border-t border-[#1A1D26] py-6 sm:py-7">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6F7382]">
+      <footer className="mt-12 sm:mt-16 border-t border-[#1A1D26] py-6">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 text-xs text-[#6F7382]">
           <p className="font-serif text-sm text-[#9A9CA6]">Canon 250</p>
           <p className="font-mono tabular-nums">
-            {isCloudSyncEnabled
-              ? '250 Top Movies · 250 Top TV Shows · Cloud sync active'
-              : '250 Top Movies · 250 Top TV Shows'}
+            {isCloudSyncEnabled ? '250M · 250TV · Synced' : '250M · 250TV'}
           </p>
         </div>
       </footer>

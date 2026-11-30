@@ -5,6 +5,8 @@ import { PosterThumb } from './PosterThumb';
 import {
   createEmptyEntry,
   formatItemRuntime,
+  formatPersonalRating,
+  formatTitleRatingDelta,
   formatYearSpan,
 } from '../utils/trackerLogic';
 
@@ -25,6 +27,13 @@ interface CatalogGridCardProps {
   onToggleWatched: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   onOpenDetail: (item: MediaItem, tab?: 'overview' | 'log') => void;
+}
+
+function getDeltaTone(personalRating: number, imdbRating: number): string {
+  const diff = Math.round(personalRating * 10) - Math.round(imdbRating * 10);
+  if (diff > 0) return 'text-[#86EFAC]';
+  if (diff < 0) return 'text-[#FCA5A5]';
+  return 'text-[#8E919E]';
 }
 
 const CatalogGridCard = memo(function CatalogGridCard({
@@ -73,10 +82,13 @@ const CatalogGridCard = memo(function CatalogGridCard({
               <button
                 type="button"
                 onClick={() => onOpenDetail(item, 'log')}
-                aria-label={`Edit your ${entry.personalRating} out of 10 rating for ${item.title}`}
-                className="sm:hidden font-mono text-[11px] text-[#D6D6D2] px-1.5 py-0.5 rounded bg-[#1B1F29] tabular-nums shrink-0 cursor-pointer"
+                aria-label={`Edit your ${formatPersonalRating(entry.personalRating)} rating for ${item.title}`}
+                className="sm:hidden inline-flex items-center gap-1 font-mono text-[11px] text-[#F3F2EE] px-1.5 py-0.5 rounded bg-[#1B1F29] tabular-nums shrink-0 cursor-pointer"
               >
-                {entry.personalRating}/10
+                <span>{formatPersonalRating(entry.personalRating)}</span>
+                <span className={getDeltaTone(entry.personalRating, item.imdbRating)}>
+                  {formatTitleRatingDelta(entry.personalRating, item.imdbRating)}
+                </span>
               </button>
             )}
           </div>
@@ -86,10 +98,13 @@ const CatalogGridCard = memo(function CatalogGridCard({
               <button
                 type="button"
                 onClick={() => onOpenDetail(item, 'log')}
-                aria-label={`Edit your ${entry.personalRating} out of 10 rating for ${item.title}`}
-                className="hidden sm:inline-flex font-mono text-[11px] text-[#D6D6D2] px-1.5 py-1 rounded bg-[#1B1F29] hover:bg-[#252A37] tabular-nums cursor-pointer"
+                aria-label={`Edit your ${formatPersonalRating(entry.personalRating)} rating for ${item.title}`}
+                className="hidden sm:inline-flex items-center gap-1 font-mono text-[11px] text-[#F3F2EE] px-1.5 py-1 rounded bg-[#1B1F29] hover:bg-[#252A37] tabular-nums cursor-pointer"
               >
-                {entry.personalRating}/10
+                <span>{formatPersonalRating(entry.personalRating)}</span>
+                <span className={getDeltaTone(entry.personalRating, item.imdbRating)}>
+                  {formatTitleRatingDelta(entry.personalRating, item.imdbRating)}
+                </span>
               </button>
             )}
 
@@ -103,14 +118,13 @@ const CatalogGridCard = memo(function CatalogGridCard({
                   : `Mark ${item.title} as watched`
               }
               title={entry.watched ? 'Watched' : 'Mark Watched'}
-              className={`flex-1 sm:flex-none h-9 sm:w-7 sm:h-7 inline-flex items-center justify-center gap-1.5 rounded-md sm:rounded border sm:border-transparent text-xs font-medium transition-all duration-150 active:scale-95 cursor-pointer ${
+              className={`flex-1 sm:flex-none h-9 sm:w-7 sm:h-7 inline-flex items-center justify-center rounded-md sm:rounded border sm:border-transparent transition-all duration-150 active:scale-95 cursor-pointer ${
                 entry.watched
                   ? 'text-[#86EFAC] bg-[#172E20] border-[#274F37]'
                   : 'text-[#B7B9C2] sm:text-[#7C808E] bg-[#12141A] sm:bg-transparent border-[#232631] hover:text-[#F3F2EE] hover:bg-[#191C24]'
               }`}
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="sm:hidden">{entry.watched ? 'Watched' : 'Watch'}</span>
             </button>
 
             <button
@@ -152,17 +166,14 @@ export const CatalogGrid = memo(function CatalogGrid({
   if (items.length === 0) {
     return (
       <div className="py-16 sm:py-20 px-6 text-center border-t border-[#1E212B]">
-        <p className="font-serif text-xl text-[#F3F2EE]">No matching titles in this view</p>
-        <p className="mt-2 text-sm text-[#8E919E]">
-          Try clearing your search query or adjusting the status, genre, or decade filters.
-        </p>
+        <p className="font-serif text-xl text-[#F3F2EE]">No matches</p>
         {onResetFilters && (
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-5 min-h-[44px] px-4 py-2 text-sm font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white rounded-md transition-colors cursor-pointer"
+            className="mt-4 min-h-[40px] px-4 py-2 text-xs font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white rounded-md transition-colors cursor-pointer"
           >
-            Reset all filters
+            Reset filters
           </button>
         )}
       </div>

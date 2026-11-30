@@ -176,7 +176,7 @@ export function SpotlightBanner({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full lg:w-auto shrink-0">
+          <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
             <button
               type="button"
               onClick={() => onToggleWatched(item)}
@@ -210,14 +210,6 @@ export function SpotlightBanner({
                 className={`w-4 h-4 ${entry.watchlist ? 'fill-[#FDE047]' : ''}`}
                 aria-hidden="true"
               />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenDetail(item)}
-              className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3.5 py-2 text-sm font-medium text-[#D6D6D2] hover:text-white border border-[#2A2E3A] lg:border-transparent bg-[#14161B]/70 lg:bg-transparent rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Details
             </button>
           </div>
         </div>

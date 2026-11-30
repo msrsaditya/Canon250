@@ -69,7 +69,7 @@ export function FilterToolbar({
                 type="search"
                 value={filters.query}
                 onChange={(e) => onChangeFilters({ query: e.target.value })}
-                placeholder="Search titles, cast, or #rank..."
+                placeholder="Search..."
                 className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-8 py-2 text-base sm:text-sm bg-[#12141A] text-[#F3F2EE] placeholder:text-[#6B6E7B] border border-[#22252F] rounded-md focus:border-[#EAB308] focus:outline-none transition-colors"
               />
               {filters.query && (
@@ -167,12 +167,10 @@ export function FilterToolbar({
           </div>
         </div>
 
-        {/* Mobile quiet result count line (preserves count & quick reset in minimal height) */}
+        {/* Mobile quiet result count line */}
         <div className="flex sm:hidden items-center justify-between text-xs">
           <span className="font-mono text-[#7C808E] tabular-nums">
-            {resultCount === totalCount
-              ? `${totalCount} titles`
-              : `${resultCount} of ${totalCount} titles`}
+            {resultCount === totalCount ? `${totalCount}` : `${resultCount} / ${totalCount}`}
           </span>
           {hasActiveFilters && (
             <button
@@ -180,17 +178,15 @@ export function FilterToolbar({
               onClick={onResetFilters}
               className="font-medium text-[#F5C518] py-0.5 cursor-pointer"
             >
-              Reset filters
+              Reset
             </button>
           )}
         </div>
 
-        {/* Tablet & Desktop right cluster: count + progressive Filters toggle + Layout toggle */}
+        {/* Tablet & Desktop right cluster */}
         <div className="hidden sm:flex items-center justify-between lg:justify-end gap-2.5 shrink-0">
           <span className="font-mono text-xs text-[#7C808E] tabular-nums">
-            {resultCount === totalCount
-              ? `${totalCount} titles`
-              : `${resultCount} of ${totalCount}`}
+            {resultCount === totalCount ? `${totalCount}` : `${resultCount} / ${totalCount}`}
           </span>
 
           <div className="flex items-center gap-2">

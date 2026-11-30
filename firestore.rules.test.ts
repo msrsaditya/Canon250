@@ -16,6 +16,7 @@ import {
   isValidMediaId,
   isValidUid,
   isValidUsername,
+  normalizePersonalRating,
   normalizeUsername,
   sanitizeTrackerEntryFields,
   sanitizeUserProfileFields,
@@ -100,6 +101,10 @@ test('firestore.rules and firebase-blueprint.json stay synchronized on UserProfi
   assert.match(rulesText, /affectedKeys\(\)\.hasOnly/);
   assert.match(rulesText, /data\.photoURL == '' \|\| data\.photoURL\.matches\('\^https\?:\/\/\.\*'\)/);
   assert.match(rulesText, /mediaId\.matches\('\^tt\[0-9\]\{7,10\}\$'\)/);
+  assert.match(
+    rulesText,
+    /data\.personalRating is number && data\.personalRating >= 1 && data\.personalRating <= 10/,
+  );
 
   // entries allow delete intentionally omits parentUserExists and permits legacy rank-keyed cleanup ONLY on delete
   const deleteMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow delete:([^;]+);/);
@@ -224,16 +229,24 @@ test('sanitizeTrackerEntryFields blocks Dirty Dozen value poisoning payloads', (
   assert.equal(poisoned.episodesWatched, 0);
   assert.equal(poisoned.notes.length, MAX_NOTES_LENGTH);
 
-  const overEpisodes = sanitizeTrackerEntryFields({
+  const decimalEntry = sanitizeTrackerEntryFields({
     personalRating: 9.6,
     watchedDate: '2026-11-28',
     rewatchCount: 2.9,
     episodesWatched: 99999,
     notes: 'Great film',
   });
-  assert.equal(overEpisodes.personalRating, 10);
-  assert.equal(overEpisodes.watchedDate, '2026-11-28');
-  assert.equal(overEpisodes.rewatchCount, 2);
-  assert.equal(overEpisodes.episodesWatched, MAX_EPISODES_WATCHED);
-  assert.equal(overEpisodes.notes, 'Great film');
+  assert.equal(decimalEntry.personalRating, 9.6);
+  assert.equal(decimalEntry.watchedDate, '2026-11-28');
+  assert.equal(decimalEntry.rewatchCount, 2);
+  assert.equal(decimalEntry.episodesWatched, MAX_EPISODES_WATCHED);
+  assert.equal(decimalEntry.notes, 'Great film');
+
+  assert.equal(normalizePersonalRating(8.2), 8.2);
+  assert.equal(normalizePersonalRating(8.26), 8.3);
+  assert.equal(normalizePersonalRating(1.0), 1);
+  assert.equal(normalizePersonalRating(10.0), 10);
+  assert.equal(normalizePersonalRating(0.9), null);
+  assert.equal(normalizePersonalRating(10.1), null);
+  assert.equal(normalizePersonalRating(Number.NaN), null);
 });

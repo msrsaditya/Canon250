@@ -1,10 +1,7 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Bookmark, Check, Clock, Star } from 'lucide-react';
 import type { ListSummary, MediaType } from '../types/media';
 import {
   formatCompletionPercent,
-  formatEpisodesTimeSummary,
-  formatListImdbAvg,
   formatListPersonalAvg,
   formatListRatingDelta,
   formatTotalHours,
@@ -16,60 +13,76 @@ interface ProgressStripProps {
 }
 
 export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
-  const [statsExpanded, setStatsExpanded] = useState(false);
-
   const title = mediaType === 'movie' ? 'IMDb Top 250 Movies' : 'IMDb Top 250 TV Shows';
-  const queuedUnit =
-    mediaType === 'movie'
-      ? summary.watchlist === 1
-        ? 'movie'
-        : 'movies'
-      : summary.watchlist === 1
-        ? 'show'
-        : 'shows';
-
   const completionPercentText = formatCompletionPercent(summary.watched, summary.total, 1);
   const personalAvgText = formatListPersonalAvg(summary, 2);
-  const imdbAvgText = formatListImdbAvg(summary, 2);
   const ratingDeltaText = formatListRatingDelta(summary, 2);
+
+  const ringRadius = 17;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const clampedPct = Math.min(100, Math.max(0, summary.percentage));
+  const strokeDashoffset = ringCircumference * (1 - clampedPct / 100);
+
+  const deltaIsPos = summary.ratingDelta !== null && summary.ratingDelta > 0;
+  const deltaIsNeg = summary.ratingDelta !== null && summary.ratingDelta < 0;
 
   return (
     <section
       aria-label={`${title} progress summary`}
       className="pb-5 sm:pb-6 border-b border-[#1E212B]"
     >
-      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2.5 sm:gap-4">
+      {/* Top row: Editorial Title + Compact SVG Progress Ring */}
+      <div className="flex items-center justify-between gap-4">
         <h1
-          className="font-serif text-[28px] leading-[1.15] sm:text-4xl font-medium tracking-tight text-[#F3F2EE]"
+          className="font-serif text-[26px] leading-[1.12] sm:text-4xl font-medium tracking-tight text-[#F3F2EE]"
           style={{ textWrap: 'balance' }}
         >
           {title}
         </h1>
 
-        <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-          <p className="font-mono text-xs sm:text-sm text-[#D6D6D2] tabular-nums">
-            <span className="text-[#F5C518] font-medium">{summary.watched}</span>
-            <span className="text-[#6F7382]"> / {summary.total}</span>
-            <span className="text-[#8E919E]"> watched · {completionPercentText}</span>
-          </p>
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-right font-mono tabular-nums">
+            <p className="text-sm sm:text-base font-medium text-[#F3F2EE] leading-none">
+              <span className="text-[#F5C518]">{summary.watched}</span>
+              <span className="text-[#6F7382]">/{summary.total}</span>
+            </p>
+            <p className="mt-1 text-[11px] text-[#8E919E] leading-none">
+              {completionPercentText}
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setStatsExpanded((prev) => !prev)}
-            aria-expanded={statsExpanded}
-            aria-controls="progress-stats-panel"
-            className="inline-flex items-center gap-1 min-h-[36px] px-2 -mr-2 text-xs font-medium text-[#8E919E] hover:text-[#F3F2EE] transition-colors whitespace-nowrap cursor-pointer"
+          <svg
+            width="42"
+            height="42"
+            viewBox="0 0 42 42"
+            aria-hidden="true"
+            className="shrink-0 -rotate-90"
           >
-            <span>Stats</span>
-            {statsExpanded ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-          </button>
+            <circle
+              cx="21"
+              cy="21"
+              r={ringRadius}
+              fill="none"
+              stroke="#1C1F28"
+              strokeWidth="3"
+            />
+            <circle
+              cx="21"
+              cy="21"
+              r={ringRadius}
+              fill="none"
+              stroke="#EAB308"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={strokeDashoffset}
+              className="transition-[stroke-dashoffset] duration-300 ease-out"
+            />
+          </svg>
         </div>
       </div>
 
+      {/* Hairline visual progress rail */}
       <div
         role="progressbar"
         aria-label={`${title} completion`}
@@ -80,59 +93,52 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
       >
         <div
           className="h-full bg-[#EAB308] transition-[width] duration-300 ease-out"
-          style={{ width: `${Math.min(100, summary.percentage)}%` }}
+          style={{ width: `${clampedPct}%` }}
         />
       </div>
 
-      {statsExpanded && (
-        <dl
-          id="progress-stats-panel"
-          className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-2xl"
-        >
-          <div>
-            <dt className="text-xs text-[#858894]">
-              {mediaType === 'tv' ? 'Episodes logged' : 'Time logged'}
-            </dt>
-            <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
-              {mediaType === 'tv'
-                ? formatEpisodesTimeSummary(summary)
-                : formatTotalHours(summary.totalMinutesWatched)}
-            </dd>
-            {mediaType === 'movie' && summary.rewatchesLogged > 0 && (
-              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
-                {summary.totalViewings} viewings ({summary.rewatchesLogged}{' '}
-                {summary.rewatchesLogged === 1 ? 'rewatch' : 'rewatches'})
-              </dd>
-            )}
-            {mediaType === 'tv' && summary.episodesWithoutRuntime > 0 && summary.totalMinutesWatched > 0 && (
-              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
-                {summary.episodesWithoutRuntime} ep without listed runtime
-              </dd>
+      {/* Ultra-clean visual icon-first metric strip (zero verbose text) */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-5 sm:gap-x-7 gap-y-2 font-mono text-xs tabular-nums">
+        {mediaType === 'movie' ? (
+          <div className="inline-flex items-center gap-1.5 text-[#D6D6D2]" title="Watch time logged">
+            <Clock className="w-3.5 h-3.5 text-[#8E919E]" aria-hidden="true" />
+            <span>{formatTotalHours(summary.totalMinutesWatched)}</span>
+            {summary.remainingMinutes > 0 && (
+              <span className="text-[#6F7382]">
+                / {formatTotalHours(summary.totalCatalogMinutes)}
+              </span>
             )}
           </div>
-          <div>
-            <dt className="text-xs text-[#858894]">My average</dt>
-            <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
-              {personalAvgText !== null ? `${personalAvgText}/10` : '—'}
-            </dd>
-            {imdbAvgText !== null && ratingDeltaText !== null && (
-              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
-                IMDb {imdbAvgText} · {ratingDeltaText} ({summary.ratedCount}{' '}
-                {summary.ratedCount === 1 ? 'rated' : 'rated'})
-              </dd>
-            )}
+        ) : (
+          <div className="inline-flex items-center gap-1.5 text-[#D6D6D2]" title="Unwatched remaining">
+            <Check className="w-3.5 h-3.5 text-[#86EFAC]" aria-hidden="true" />
+            <span>{summary.unwatched} left</span>
           </div>
-          <div>
-            <dt className="text-xs text-[#858894]">Watchlist</dt>
-            <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
-              {summary.watchlist} {queuedUnit}
-            </dd>
-            <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
-              {summary.unwatched} remaining
-            </dd>
-          </div>
-        </dl>
-      )}
+        )}
+
+        <div className="inline-flex items-center gap-1.5 text-[#D6D6D2]" title="Personal average vs IMDb">
+          <Star className="w-3.5 h-3.5 text-[#F5C518] fill-[#F5C518]" aria-hidden="true" />
+          <span>{personalAvgText ?? '—'}</span>
+          {ratingDeltaText !== null && (
+            <span
+              className={
+                deltaIsPos
+                  ? 'text-[#86EFAC]'
+                  : deltaIsNeg
+                    ? 'text-[#FCA5A5]'
+                    : 'text-[#8E919E]'
+              }
+            >
+              {ratingDeltaText}
+            </span>
+          )}
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 text-[#D6D6D2]" title="Queued in watchlist">
+          <Bookmark className="w-3.5 h-3.5 text-[#F5C518]" aria-hidden="true" />
+          <span>{summary.watchlist}</span>
+        </div>
+      </div>
     </section>
   );
 }

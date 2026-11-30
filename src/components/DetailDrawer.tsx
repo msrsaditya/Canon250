@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bookmark, Check, Minus, Plus, Star, X } from 'lucide-react';
+import { Bookmark, Check, RotateCcw, Star, X } from 'lucide-react';
 import type { MediaItem, UserEntry } from '../types/media';
 import { CINEMA_IMAGES } from '../data/catalog';
 import { getMediaImages, getResizedImdbImageUrl } from '../utils/imageTable';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { PosterThumb } from './PosterThumb';
 import {
-  MAX_EPISODES_WATCHED,
   MAX_NOTES_LENGTH,
-  MAX_REWATCH_COUNT,
   formatItemRuntime,
+  formatPersonalRating,
   formatRank,
+  formatTitleRatingDelta,
   formatVotes,
   formatYearSpan,
-  todayDateString,
 } from '../utils/trackerLogic';
 
 export type DetailDrawerTab = 'overview' | 'log';
@@ -28,13 +27,13 @@ interface DetailDrawerProps {
   onSetRating: (id: string, rating: number | null) => void;
   onUpdateDetails: (
     item: MediaItem,
-    patch: Partial<
-      Pick<
-        UserEntry,
-        'notes' | 'watchedDate' | 'rewatchCount' | 'episodesWatched'
-      >
-    >,
+    patch: Partial<Pick<UserEntry, 'notes'>>,
   ) => void;
+}
+
+function scoreToPercent(score: number): number {
+  const clamped = Math.max(1, Math.min(10, score));
+  return ((clamped - 1) / 9) * 100;
 }
 
 export function DetailDrawer({
@@ -49,7 +48,13 @@ export function DetailDrawer({
 }: DetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<DetailDrawerTab>(initialTab);
   const [notesDraft, setNotesDraft] = useState(entry.notes);
-  const [episodeInput, setEpisodeInput] = useState(String(entry.episodesWatched));
+  const [sliderDraft, setSliderDraft] = useState<number>(
+    entry.personalRating ?? item.imdbRating,
+  );
+  const [ratingInput, setRatingInput] = useState<string>(
+    entry.personalRating !== null ? formatPersonalRating(entry.personalRating) : '',
+  );
+  const [isDraggingSlider, setIsDraggingSlider] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const { backdropUrl: rawBackdropUrl } = getMediaImages(item.imdbId);
   const resizedBackdropUrl = getResizedImdbImageUrl(rawBackdropUrl, 1280);
@@ -68,8 +73,13 @@ export function DetailDrawer({
   }, [item.id, entry.notes]);
 
   useEffect(() => {
-    setEpisodeInput(String(entry.episodesWatched));
-  }, [item.id, entry.episodesWatched]);
+    if (!isDraggingSlider) {
+      setSliderDraft(entry.personalRating ?? item.imdbRating);
+      setRatingInput(
+        entry.personalRating !== null ? formatPersonalRating(entry.personalRating) : '',
+      );
+    }
+  }, [item.id, item.imdbRating, entry.personalRating, isDraggingSlider]);
 
   useEffect(() => {
     setBackdropStage('resized');
@@ -104,33 +114,45 @@ export function DetailDrawer({
     [entry.notes, item, notesDraft, onUpdateDetails],
   );
 
-  const commitEpisodeInput = useCallback(
+  const commitRatingValue = useCallback(
+    (value: number) => {
+      const clamped = Math.max(1, Math.min(10, Math.round(value * 10) / 10));
+      setSliderDraft(clamped);
+      setRatingInput(formatPersonalRating(clamped));
+      if (entry.personalRating !== clamped) {
+        onSetRating(item.id, clamped);
+      }
+    },
+    [entry.personalRating, item.id, onSetRating],
+  );
+
+  const commitRatingInput = useCallback(
     (raw: string) => {
-      if (item.type !== 'tv') return;
       const trimmed = raw.trim();
       if (!trimmed) {
-        setEpisodeInput(String(entry.episodesWatched));
+        if (entry.personalRating !== null) {
+          onSetRating(item.id, null);
+        }
+        setRatingInput('');
+        setSliderDraft(item.imdbRating);
         return;
       }
       const parsed = Number(trimmed);
       if (!Number.isFinite(parsed)) {
-        setEpisodeInput(String(entry.episodesWatched));
+        setRatingInput(
+          entry.personalRating !== null ? formatPersonalRating(entry.personalRating) : '',
+        );
         return;
       }
-      const clamped = Math.max(0, Math.min(MAX_EPISODES_WATCHED, Math.floor(parsed)));
-      setEpisodeInput(String(clamped));
-      if (clamped !== entry.episodesWatched) {
-        onUpdateDetails(item, { episodesWatched: clamped });
-      }
+      commitRatingValue(parsed);
     },
-    [entry.episodesWatched, item, onUpdateDetails],
+    [commitRatingValue, entry.personalRating, item.id, item.imdbRating, onSetRating],
   );
 
   const handleClose = useCallback(() => {
     commitNotesIfDirty(false);
-    commitEpisodeInput(episodeInput);
     onClose();
-  }, [commitEpisodeInput, commitNotesIfDirty, episodeInput, onClose]);
+  }, [commitNotesIfDirty, onClose]);
 
   useDialogA11y(dialogRef, handleClose);
 
@@ -144,10 +166,6 @@ export function DetailDrawer({
       ? resizedBackdropUrl
       : rawBackdropUrl
     : fallbackStill;
-
-  const handleSaveNotes = () => {
-    commitNotesIfDirty(true);
-  };
 
   const hasDistinctOriginalTitle =
     Boolean(item.originalTitle) && item.originalTitle !== item.title;
@@ -166,11 +184,25 @@ export function DetailDrawer({
           .join(' · ')
       : null;
 
+  const activeScore = isDraggingSlider ? sliderDraft : entry.personalRating;
+  const displaySliderScore = activeScore ?? sliderDraft;
+  const sliderFillPct = scoreToPercent(displaySliderScore);
+
+  const diffTenths =
+    activeScore !== null
+      ? Math.round(activeScore * 10) - Math.round(item.imdbRating * 10)
+      : null;
+  const deltaText =
+    activeScore !== null ? formatTitleRatingDelta(activeScore, item.imdbRating) : null;
+
+  const imdbPosPct = scoreToPercent(item.imdbRating);
+  const userPosPct = activeScore !== null ? scoreToPercent(activeScore) : null;
+
   const logBadge =
     entry.personalRating !== null
-      ? `${entry.personalRating}/10`
-      : entry.notes.trim() || entry.episodesWatched > 0 || entry.watchedDate
-        ? 'Logged'
+      ? formatPersonalRating(entry.personalRating)
+      : entry.notes.trim()
+        ? 'Note'
         : null;
 
   const handleSheetTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -216,7 +248,7 @@ export function DetailDrawer({
           dragOffsetY === 0 ? 'transition-transform duration-200 ease-out' : ''
         }`}
       >
-        {/* Backdrop banner header (swipe down to dismiss on mobile) */}
+        {/* Backdrop banner header */}
         <div
           onTouchStart={handleSheetTouchStart}
           onTouchMove={handleSheetTouchMove}
@@ -247,7 +279,6 @@ export function DetailDrawer({
             className="absolute inset-0 bg-gradient-to-t from-[#111318] via-[#111318]/70 to-[#111318]/25"
           />
 
-          {/* Subtle mobile sheet drag handle */}
           <div
             aria-hidden="true"
             className="sm:hidden absolute top-2.5 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/30"
@@ -264,7 +295,7 @@ export function DetailDrawer({
 
           <div className="absolute bottom-4 left-5 sm:left-6 right-14">
             <p className="font-mono text-xs text-[#F5C518] tabular-nums">
-              {formatRank(item.rank)} · {item.type === 'movie' ? 'Top 250 Movies' : 'Top 250 TV Shows'} · {item.imdbId}
+              {formatRank(item.rank)} · {item.type === 'movie' ? 'Top 250 Movies' : 'Top 250 TV Shows'}
             </p>
             <h2
               id="detail-drawer-title"
@@ -274,7 +305,7 @@ export function DetailDrawer({
             </h2>
             {hasDistinctOriginalTitle && (
               <p className="mt-0.5 text-xs text-[#A1A4B0] truncate">
-                Original title: {item.originalTitle}
+                {item.originalTitle}
               </p>
             )}
           </div>
@@ -381,11 +412,11 @@ export function DetailDrawer({
                       {item.imdbRating.toFixed(1)}
                     </span>
                     <span className="font-mono text-xs text-[#858894] tabular-nums">
-                      {formatVotes(item.votes)} votes
+                      {formatVotes(item.votes)}
                     </span>
                     {item.metascore !== null && (
                       <span className="font-mono text-xs text-[#86EFAC] tabular-nums">
-                        Metascore {item.metascore}
+                        MC {item.metascore}
                       </span>
                     )}
                   </div>
@@ -404,6 +435,29 @@ export function DetailDrawer({
                   <p className="text-xs text-[#8E919E]">
                     {item.genres.join(' / ')}
                   </p>
+
+                  {entry.personalRating !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('log')}
+                      className="inline-flex items-center gap-2 pt-1 font-mono text-xs tabular-nums cursor-pointer group"
+                    >
+                      <span className="text-[#F3F2EE] font-semibold group-hover:text-[#F5C518] transition-colors">
+                        You {formatPersonalRating(entry.personalRating)}
+                      </span>
+                      <span
+                        className={
+                          Math.round(entry.personalRating * 10) > Math.round(item.imdbRating * 10)
+                            ? 'text-[#86EFAC]'
+                            : Math.round(entry.personalRating * 10) < Math.round(item.imdbRating * 10)
+                              ? 'text-[#FCA5A5]'
+                              : 'text-[#8E919E]'
+                        }
+                      >
+                        {formatTitleRatingDelta(entry.personalRating, item.imdbRating)}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -414,7 +468,6 @@ export function DetailDrawer({
                 </p>
               </div>
 
-              {/* Credits Group */}
               {(item.directors.length > 0 || item.writers.length > 0 || item.stars.length > 0) && (
                 <div className="pt-6 border-t border-[#1E212B]">
                   <h3 className="text-xs font-medium text-[#8E919E]">Credits</h3>
@@ -449,7 +502,6 @@ export function DetailDrawer({
                 </div>
               )}
 
-              {/* Release & Recognition Group */}
               {(item.releaseDate || awardsText || item.countries.length > 0 || item.languages.length > 0) && (
                 <div className="pt-6 border-t border-[#1E212B]">
                   <h3 className="text-xs font-medium text-[#8E919E]">
@@ -493,207 +545,206 @@ export function DetailDrawer({
             </div>
           ) : (
             <div className="space-y-7" role="tabpanel" aria-label="My Log">
-              {/* Personal Rating 1–10 */}
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-medium text-[#8E919E]">My Rating</h3>
-                  {entry.personalRating !== null && (
-                    <button
-                      type="button"
-                      onClick={() => onSetRating(item.id, null)}
-                      className="text-xs text-[#8E919E] hover:text-[#F3F2EE] cursor-pointer"
-                    >
-                      Clear rating
-                    </button>
-                  )}
-                </div>
-
-                <div
-                  role="group"
-                  aria-label={`Personal rating out of 10 for ${item.title}`}
-                  className="mt-3 grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-1.5"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
-                    const selected = entry.personalRating === score;
-                    return (
-                      <button
-                        key={score}
-                        type="button"
-                        aria-pressed={selected}
-                        aria-label={`Rate ${score} out of 10`}
-                        onClick={() => onSetRating(item.id, score)}
-                        className={`h-11 sm:h-9 font-mono text-xs font-semibold rounded-md border transition-all duration-150 active:scale-95 tabular-nums cursor-pointer ${
-                          selected
-                            ? 'bg-[#EAB308] text-[#0D0E11] border-[#EAB308]'
-                            : 'bg-[#161920] text-[#B7B9C2] border-[#252935] hover:border-[#494F62] hover:text-white'
-                        }`}
-                      >
-                        {score}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* TV Episode Counter */}
-              {item.type === 'tv' && (
-                <div className="pt-6 border-t border-[#1E212B]">
-                  <div className="flex items-center justify-between">
+              {/* Precision Decimal Rating (1.0–10.0, 0.1 steps) + IMDb Visual Divergence */}
+              <div className="rounded-xl bg-[#151821] border border-[#222634] p-5 space-y-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
                     <label
-                      htmlFor="episodes-watched-input"
+                      htmlFor="personal-rating-slider"
                       className="text-xs font-medium text-[#8E919E]"
                     >
-                      Episodes Logged
+                      My Rating
                     </label>
-                    <span className="font-mono text-xs text-[#F5C518] tabular-nums">
-                      {entry.episodesWatched} {entry.episodesWatched === 1 ? 'episode' : 'episodes'}
-                    </span>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                      <span className="font-serif text-4xl font-medium tracking-tight text-[#F3F2EE] tabular-nums">
+                        {activeScore !== null ? formatPersonalRating(activeScore) : '—'}
+                      </span>
+                      <span className="font-mono text-xs text-[#6F7382] tabular-nums">
+                        / 10
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateDetails(item, {
-                          episodesWatched: Math.max(0, entry.episodesWatched - 1),
-                        })
-                      }
-                      disabled={entry.episodesWatched <= 0}
-                      aria-label="Decrease watched episodes by 1"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 text-xs font-medium bg-[#161920] text-[#D6D6D2] border border-[#282C38] rounded-md hover:border-[#474D61] disabled:opacity-40 cursor-pointer"
-                    >
-                      <Minus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>1 Ep</span>
-                    </button>
-
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="personal-rating-number" className="sr-only">
+                      Exact decimal rating (1.0 to 10.0)
+                    </label>
                     <input
-                      id="episodes-watched-input"
+                      id="personal-rating-number"
                       type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={MAX_EPISODES_WATCHED}
-                      aria-label="Episodes watched count"
-                      value={episodeInput}
-                      onChange={(e) => setEpisodeInput(e.target.value)}
-                      onBlur={() => commitEpisodeInput(episodeInput)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          commitEpisodeInput(episodeInput);
+                      inputMode="decimal"
+                      min={1}
+                      max={10}
+                      step={0.1}
+                      placeholder={item.imdbRating.toFixed(1)}
+                      value={ratingInput}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setRatingInput(raw);
+                        const num = Number(raw);
+                        if (raw.trim() !== '' && Number.isFinite(num) && num >= 1 && num <= 10) {
+                          setSliderDraft(Math.round(num * 10) / 10);
                         }
                       }}
-                      className="w-24 min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 font-mono text-base sm:text-xs text-center bg-[#161920] text-[#F3F2EE] border border-[#282C38] rounded-md focus:border-[#EAB308] focus:outline-none tabular-nums"
+                      onBlur={() => commitRatingInput(ratingInput)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          commitRatingInput(ratingInput);
+                        }
+                      }}
+                      className="w-20 min-h-[40px] px-2.5 py-1.5 font-mono text-base sm:text-sm text-center bg-[#0D0E11] text-[#F3F2EE] placeholder:text-[#4F5464] border border-[#2B3040] rounded-md focus:border-[#EAB308] focus:outline-none tabular-nums"
                     />
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateDetails(item, {
-                          episodesWatched: Math.min(
-                            MAX_EPISODES_WATCHED,
-                            entry.episodesWatched + 1,
-                          ),
-                        })
-                      }
-                      disabled={entry.episodesWatched >= MAX_EPISODES_WATCHED}
-                      aria-label="Increase watched episodes by 1"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 text-xs font-medium bg-[#222631] text-[#F3F2EE] border border-[#343A4B] rounded-md hover:bg-[#2B303F] disabled:opacity-40 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Log Episode</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Date Watched & Rewatch Count */}
-              <div className="pt-6 border-t border-[#1E212B] grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div>
-                  <label
-                    htmlFor="watched-date-input"
-                    className="block text-xs font-medium text-[#8E919E]"
-                  >
-                    Date watched
-                  </label>
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      id="watched-date-input"
-                      type="date"
-                      value={entry.watchedDate ?? ''}
-                      onChange={(e) =>
-                        onUpdateDetails(item, {
-                          watchedDate: e.target.value || null,
-                        })
-                      }
-                      className="flex-1 min-h-[44px] sm:min-h-0 px-3 py-2 text-base sm:text-xs font-mono bg-[#161920] text-[#F3F2EE] border border-[#252935] rounded-md"
-                    />
-                    {!entry.watchedDate && (
+                    {entry.personalRating !== null && (
                       <button
                         type="button"
-                        onClick={() =>
-                          onUpdateDetails(item, { watchedDate: todayDateString() })
-                        }
-                        className="min-h-[44px] sm:min-h-0 px-2.5 py-2 text-xs text-[#F5C518] hover:underline whitespace-nowrap cursor-pointer"
+                        onClick={() => {
+                          setRatingInput('');
+                          setSliderDraft(item.imdbRating);
+                          onSetRating(item.id, null);
+                        }}
+                        aria-label="Clear rating"
+                        title="Clear rating"
+                        className="w-10 h-10 inline-flex items-center justify-center rounded-md bg-[#0D0E11] border border-[#262A36] text-[#8E919E] hover:text-[#FCA5A5] hover:border-[#4A262B] transition-colors cursor-pointer"
                       >
-                        Today
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </div>
                 </div>
 
+                {/* Precision 0.1 slider */}
                 <div>
-                  <span className="block text-xs font-medium text-[#8E919E]">
-                    Total viewings
-                  </span>
-                  <div className="mt-2 inline-flex items-center gap-3">
-                    <button
-                      type="button"
-                      aria-label="Decrease viewings count"
-                      disabled={entry.rewatchCount <= 0}
-                      onClick={() =>
-                        onUpdateDetails(item, {
-                          rewatchCount: Math.max(0, entry.rewatchCount - 1),
-                        })
+                  <input
+                    id="personal-rating-slider"
+                    type="range"
+                    min={1}
+                    max={10}
+                    step={0.1}
+                    aria-label={`Personal rating slider for ${item.title}`}
+                    aria-valuetext={
+                      activeScore !== null
+                        ? `${formatPersonalRating(activeScore)} out of 10`
+                        : 'Not rated'
+                    }
+                    value={displaySliderScore}
+                    style={{ '--slider-fill': `${sliderFillPct}%` } as React.CSSProperties}
+                    onPointerDown={() => setIsDraggingSlider(true)}
+                    onChange={(e) => {
+                      const val = Math.round(Number(e.target.value) * 10) / 10;
+                      setSliderDraft(val);
+                      setRatingInput(formatPersonalRating(val));
+                      if (!isDraggingSlider) {
+                        commitRatingValue(val);
                       }
-                      className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-[#161920] border border-[#252935] rounded-md text-[#D6D6D2] hover:border-[#474D61] disabled:opacity-40 cursor-pointer"
-                    >
-                      <Minus className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <span className="font-mono text-sm font-medium text-[#F3F2EE] tabular-nums w-8 text-center">
-                      {entry.rewatchCount}
+                    }}
+                    onPointerUp={(e) => {
+                      const val = Math.round(Number((e.target as HTMLInputElement).value) * 10) / 10;
+                      setIsDraggingSlider(false);
+                      commitRatingValue(val);
+                    }}
+                    onKeyUp={(e) => {
+                      const val = Math.round(Number((e.target as HTMLInputElement).value) * 10) / 10;
+                      commitRatingValue(val);
+                    }}
+                    className="rating-slider"
+                  />
+                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-[#6F7382] tabular-nums select-none">
+                    <span>1.0</span>
+                    <span>5.5</span>
+                    <span>10.0</span>
+                  </div>
+                </div>
+
+                {/* Visual IMDb vs. You Divergence Scale */}
+                <div className="pt-4 border-t border-[#222634] space-y-2.5">
+                  <div className="flex items-center justify-between font-mono text-xs tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 text-[#F5C518]">
+                      <Star className="w-3 h-3 fill-[#F5C518]" aria-hidden="true" />
+                      IMDb {item.imdbRating.toFixed(1)}
                     </span>
-                    <button
-                      type="button"
-                      aria-label="Increase viewings count"
-                      disabled={entry.rewatchCount >= MAX_REWATCH_COUNT}
-                      onClick={() =>
-                        onUpdateDetails(item, {
-                          rewatchCount: Math.min(MAX_REWATCH_COUNT, entry.rewatchCount + 1),
-                        })
-                      }
-                      className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-[#161920] border border-[#252935] rounded-md text-[#D6D6D2] hover:border-[#474D61] disabled:opacity-40 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+
+                    {deltaText !== null && diffTenths !== null ? (
+                      <span
+                        className={`font-semibold ${
+                          diffTenths > 0
+                            ? 'text-[#86EFAC]'
+                            : diffTenths < 0
+                              ? 'text-[#FCA5A5]'
+                              : 'text-[#B7B9C2]'
+                        }`}
+                      >
+                        {diffTenths === 0 ? '0.0 · Match' : `${deltaText} vs IMDb`}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => commitRatingValue(item.imdbRating)}
+                        className="text-[#8E919E] hover:text-[#F5C518] transition-colors cursor-pointer"
+                      >
+                        Set {item.imdbRating.toFixed(1)}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Dual-marker horizontal visual bar */}
+                  <div
+                    aria-hidden="true"
+                    className="relative h-5 flex items-center"
+                  >
+                    <div className="w-full h-1.5 rounded-full bg-[#0D0E11] border border-[#232734]" />
+
+                    {/* Divergence connecting bridge */}
+                    {userPosPct !== null && diffTenths !== null && diffTenths !== 0 && (
+                      <div
+                        className={`absolute h-1.5 rounded-full ${
+                          diffTenths > 0 ? 'bg-[#4ADE80]/80' : 'bg-[#F87171]/80'
+                        }`}
+                        style={{
+                          left: `${Math.min(imdbPosPct, userPosPct)}%`,
+                          width: `${Math.max(1.5, Math.abs(userPosPct - imdbPosPct))}%`,
+                        }}
+                      />
+                    )}
+
+                    {/* IMDb anchor tick */}
+                    <div
+                      className="absolute w-2.5 h-2.5 -translate-x-1/2 rotate-45 bg-[#F5C518] border border-[#0D0E11] shadow-sm"
+                      style={{ left: `${imdbPosPct}%` }}
+                    />
+
+                    {/* Personal score marker */}
+                    {userPosPct !== null && diffTenths !== null && (
+                      <div
+                        className={`absolute w-3.5 h-3.5 -translate-x-1/2 rounded-full border-2 border-[#0D0E11] shadow ${
+                          diffTenths > 0
+                            ? 'bg-[#86EFAC]'
+                            : diffTenths < 0
+                              ? 'bg-[#FCA5A5]'
+                              : 'bg-[#F3F2EE]'
+                        }`}
+                        style={{ left: `${userPosPct}%` }}
+                      />
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Personal Notes */}
-              <div className="pt-6 border-t border-[#1E212B]">
+              <div>
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="personal-notes"
                     className="text-xs font-medium text-[#8E919E]"
                   >
-                    Personal Notes
+                    Notes
                   </label>
                   <div className="flex items-center gap-2.5 text-xs">
                     {savedNotice ? (
-                      <span className="text-[#86EFAC]">Notes saved</span>
+                      <span className="text-[#86EFAC]">Saved</span>
                     ) : hasUnsavedNotes ? (
-                      <span className="text-[#F5C518]">Unsaved changes</span>
+                      <span className="text-[#F5C518]">Unsaved</span>
                     ) : null}
-                    <span className="font-mono text-[#7C808E] tabular-nums">
+                    <span className="font-mono text-[#6F7382] tabular-nums">
                       {notesDraft.length}/{MAX_NOTES_LENGTH}
                     </span>
                   </div>
@@ -705,16 +756,16 @@ export function DetailDrawer({
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                   onBlur={() => commitNotesIfDirty(false)}
-                  placeholder="Add your notes..."
-                  className="mt-2.5 w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#161920] text-[#F3F2EE] placeholder:text-[#6C6F7D] border border-[#252935] rounded-md focus:border-[#EAB308] focus:outline-none resize-y"
+                  placeholder="Write a note..."
+                  className="mt-2.5 w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#161920] text-[#F3F2EE] placeholder:text-[#5E6270] border border-[#252935] rounded-lg focus:border-[#EAB308] focus:outline-none resize-y"
                 />
                 <div className="mt-3 flex justify-end">
                   <button
                     type="button"
-                    onClick={handleSaveNotes}
+                    onClick={() => commitNotesIfDirty(true)}
                     className="min-h-[44px] sm:min-h-0 px-5 sm:px-4 py-2 text-sm sm:text-xs font-semibold bg-[#EAB308] text-[#0D0E11] hover:bg-[#F5C518] active:scale-[0.98] rounded-md transition-all duration-150 cursor-pointer"
                   >
-                    Save Notes
+                    Save
                   </button>
                 </div>
               </div>

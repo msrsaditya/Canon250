@@ -155,22 +155,23 @@ export function sanitizeUserProfileFields(input: {
   return { displayName, photoURL, username };
 }
 
+export function normalizePersonalRating(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  const tenths = Math.round(value * 10);
+  if (tenths < 10 || tenths > 100) {
+    return null;
+  }
+  return tenths / 10;
+}
+
 export function sanitizeTrackerEntryFields(
   entry: Partial<UserEntry>,
 ): SanitizedTrackerEntryFields {
   const watched = Boolean(entry.watched);
   const watchlist = Boolean(entry.watchlist);
-
-  let personalRating: number | null = null;
-  if (
-    typeof entry.personalRating === 'number' &&
-    Number.isFinite(entry.personalRating)
-  ) {
-    const rounded = Math.round(entry.personalRating);
-    if (rounded >= 1 && rounded <= 10) {
-      personalRating = rounded;
-    }
-  }
+  const personalRating = normalizePersonalRating(entry.personalRating);
 
   const watchedDate = isValidCalendarDate(entry.watchedDate) ? entry.watchedDate : null;
 

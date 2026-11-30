@@ -6,7 +6,9 @@ import { PosterThumb } from './PosterThumb';
 import {
   createEmptyEntry,
   formatItemRuntime,
+  formatPersonalRating,
   formatRank,
+  formatTitleRatingDelta,
   formatYearSpan,
 } from '../utils/trackerLogic';
 
@@ -29,6 +31,13 @@ interface CatalogRowProps {
   onOpenDetail: (item: MediaItem, tab?: 'overview' | 'log') => void;
 }
 
+function getDeltaTone(personalRating: number, imdbRating: number): string {
+  const diff = Math.round(personalRating * 10) - Math.round(imdbRating * 10);
+  if (diff > 0) return 'text-[#86EFAC]';
+  if (diff < 0) return 'text-[#FCA5A5]';
+  return 'text-[#8E919E]';
+}
+
 const MobileCatalogRow = memo(function MobileCatalogRow({
   item,
   entry,
@@ -36,8 +45,6 @@ const MobileCatalogRow = memo(function MobileCatalogRow({
   onToggleWatchlist,
   onOpenDetail,
 }: CatalogRowProps) {
-  const isInProgressTv =
-    item.type === 'tv' && !entry.watched && entry.episodesWatched > 0;
   const primaryGenres = item.genres.slice(0, 2).join(' / ');
   const runtimeText =
     item.runtimeMins !== null ? formatItemRuntime(item) : null;
@@ -57,13 +64,19 @@ const MobileCatalogRow = memo(function MobileCatalogRow({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-            <span className="text-[#8E919E]">{formatRank(item.rank)}</span>
+            <span className="text-[#7C808E]">{formatRank(item.rank)}</span>
             <span className="inline-flex items-center gap-1 font-medium text-[#F5C518]">
               <Star className="w-3 h-3 fill-[#F5C518]" aria-hidden="true" />
               {item.imdbRating.toFixed(1)}
             </span>
             {entry.personalRating !== null && (
-              <span className="text-[#D6D6D2]">· {entry.personalRating}/10</span>
+              <span className="inline-flex items-center gap-1 text-[#F3F2EE]">
+                <span aria-hidden="true" className="text-[#454957]">·</span>
+                <span>{formatPersonalRating(entry.personalRating)}</span>
+                <span className={`text-[11px] ${getDeltaTone(entry.personalRating, item.imdbRating)}`}>
+                  {formatTitleRatingDelta(entry.personalRating, item.imdbRating)}
+                </span>
+              </span>
             )}
           </div>
 
@@ -83,14 +96,6 @@ const MobileCatalogRow = memo(function MobileCatalogRow({
               <>
                 <span aria-hidden="true" className="text-[#454957]"> · </span>
                 <span>{primaryGenres}</span>
-              </>
-            )}
-            {isInProgressTv && (
-              <>
-                <span aria-hidden="true" className="text-[#454957]"> · </span>
-                <span className="font-mono text-[#F5C518] tabular-nums">
-                  {entry.episodesWatched} ep
-                </span>
               </>
             )}
           </p>
@@ -148,8 +153,6 @@ const DesktopCatalogRow = memo(function DesktopCatalogRow({
   onToggleWatchlist,
   onOpenDetail,
 }: CatalogRowProps) {
-  const isInProgressTv =
-    item.type === 'tv' && !entry.watched && entry.episodesWatched > 0;
   const primaryGenres = item.genres.slice(0, 2).join(' / ');
   const runtimeText =
     item.runtimeMins !== null ? formatItemRuntime(item) : null;
@@ -198,14 +201,6 @@ const DesktopCatalogRow = memo(function DesktopCatalogRow({
                   <span className="font-mono tabular-nums shrink-0">{runtimeText}</span>
                 </>
               )}
-              {isInProgressTv && (
-                <>
-                  <span aria-hidden="true" className="text-[#454957] shrink-0">·</span>
-                  <span className="font-mono text-[#F5C518] tabular-nums shrink-0">
-                    {entry.episodesWatched} ep
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>
@@ -228,16 +223,25 @@ const DesktopCatalogRow = memo(function DesktopCatalogRow({
             onClick={() => onOpenDetail(item, 'log')}
             aria-label={
               entry.personalRating !== null
-                ? `Edit your ${entry.personalRating} out of 10 rating for ${item.title}`
+                ? `Edit your ${formatPersonalRating(entry.personalRating)} rating for ${item.title}`
                 : `Rate ${item.title}`
             }
-            className={`font-mono text-xs tabular-nums px-1.5 lg:px-2 py-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+            className={`font-mono text-xs tabular-nums px-2 py-1.5 rounded transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
               entry.personalRating !== null
-                ? 'text-[#F3F2EE] bg-[#1E222D] hover:bg-[#282D3B]'
+                ? 'text-[#F3F2EE] bg-[#1A1E29] hover:bg-[#242937]'
                 : 'text-[#6D707D] opacity-60 group-hover:opacity-100 hover:text-[#F3F2EE]'
             }`}
           >
-            {entry.personalRating !== null ? `${entry.personalRating}/10` : 'Rate'}
+            {entry.personalRating !== null ? (
+              <>
+                <span>{formatPersonalRating(entry.personalRating)}</span>
+                <span className={`text-[11px] ${getDeltaTone(entry.personalRating, item.imdbRating)}`}>
+                  {formatTitleRatingDelta(entry.personalRating, item.imdbRating)}
+                </span>
+              </>
+            ) : (
+              'Rate'
+            )}
           </button>
 
           <button
@@ -249,14 +253,14 @@ const DesktopCatalogRow = memo(function DesktopCatalogRow({
                 ? `Mark ${item.title} as unwatched`
                 : `Mark ${item.title} as watched`
             }
-            className={`inline-flex items-center gap-1 lg:gap-1.5 px-2 lg:px-2.5 py-1.5 text-xs font-medium rounded-md border transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer ${
+            title={entry.watched ? 'Watched' : 'Mark Watched'}
+            className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-all duration-150 active:scale-95 shrink-0 cursor-pointer ${
               entry.watched
                 ? 'bg-[#172E20] text-[#86EFAC] border-[#274F37] hover:bg-[#1E3B29]'
-                : 'bg-transparent text-[#B7B9C2] border-[#252935] hover:border-[#444A5B] hover:text-white'
+                : 'bg-transparent text-[#858894] border-[#252935] hover:border-[#444A5B] hover:text-white'
             }`}
           >
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{entry.watched ? 'Watched' : 'Watch'}</span>
           </button>
 
           <button
@@ -268,8 +272,8 @@ const DesktopCatalogRow = memo(function DesktopCatalogRow({
                 ? `Remove ${item.title} from watchlist`
                 : `Add ${item.title} to watchlist`
             }
-            title={entry.watchlist ? 'Remove from watchlist' : 'Add to watchlist'}
-            className={`inline-flex items-center justify-center p-1.5 rounded-md border transition-all duration-150 active:scale-95 shrink-0 cursor-pointer ${
+            title={entry.watchlist ? 'In Watchlist' : 'Add to Watchlist'}
+            className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-all duration-150 active:scale-95 shrink-0 cursor-pointer ${
               entry.watchlist
                 ? 'bg-[#2A2311] text-[#FDE047] border-[#614D15] hover:bg-[#352C15]'
                 : 'bg-transparent text-[#7C808E] border-[#252935] hover:border-[#444A5B] hover:text-[#F3F2EE]'
@@ -298,17 +302,14 @@ export const CatalogTable = memo(function CatalogTable({
   if (items.length === 0) {
     return (
       <div className="py-16 sm:py-20 px-6 text-center border-t border-[#1E212B]">
-        <p className="font-serif text-xl text-[#F3F2EE]">No matching titles in this view</p>
-        <p className="mt-2 text-sm text-[#8E919E]">
-          Try clearing your search query or adjusting the status, genre, or decade filters.
-        </p>
+        <p className="font-serif text-xl text-[#F3F2EE]">No matches</p>
         {onResetFilters && (
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-5 min-h-[44px] px-4 py-2 text-sm font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white rounded-md transition-colors cursor-pointer"
+            className="mt-4 min-h-[40px] px-4 py-2 text-xs font-medium bg-[#F3F2EE] text-[#0D0E11] hover:bg-white rounded-md transition-colors cursor-pointer"
           >
-            Reset all filters
+            Reset filters
           </button>
         )}
       </div>
@@ -336,16 +337,16 @@ export const CatalogTable = memo(function CatalogTable({
             <thead>
               <tr className="border-b border-[#1E212B] text-xs font-medium text-[#7C808E]">
                 <th scope="col" className="py-3 pr-2 lg:pr-4 w-12 lg:w-14 font-mono font-normal">
-                  Rank
+                  #
                 </th>
                 <th scope="col" className="py-3 px-2 lg:px-3 font-normal">
                   Title
                 </th>
-                <th scope="col" className="py-3 px-2 lg:px-4 w-[72px] lg:w-24 font-mono font-normal text-right">
+                <th scope="col" className="py-3 px-2 lg:px-4 w-[76px] lg:w-24 font-mono font-normal text-right">
                   IMDb
                 </th>
-                <th scope="col" className="py-3 pl-2 lg:pl-4 w-[188px] lg:w-[212px] font-normal text-right">
-                  Track
+                <th scope="col" className="py-3 pl-2 lg:pl-4 w-[176px] lg:w-[196px] font-normal text-right">
+                  Log
                 </th>
               </tr>
             </thead>
