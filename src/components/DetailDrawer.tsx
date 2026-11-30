@@ -678,14 +678,14 @@ export function DetailDrawer({
                 </div>
               </div>
 
-              {/* Personal Screening Notes */}
+              {/* Personal Notes */}
               <div className="pt-6 border-t border-[#1E212B]">
                 <div className="flex items-center justify-between gap-2">
                   <label
-                    htmlFor="screening-notes"
+                    htmlFor="personal-notes"
                     className="text-xs font-medium text-[#8E919E]"
                   >
-                    Screening Notes
+                    Personal Notes
                   </label>
                   <div className="flex items-center gap-2.5 text-xs">
                     {savedNotice ? (
@@ -699,13 +699,13 @@ export function DetailDrawer({
                   </div>
                 </div>
                 <textarea
-                  id="screening-notes"
+                  id="personal-notes"
                   rows={5}
                   maxLength={MAX_NOTES_LENGTH}
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                   onBlur={() => commitNotesIfDirty(false)}
-                  placeholder="Write your thoughts, favorite scene, or screening format..."
+                  placeholder="Add your notes..."
                   className="mt-2.5 w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#161920] text-[#F3F2EE] placeholder:text-[#6C6F7D] border border-[#252935] rounded-md focus:border-[#EAB308] focus:outline-none resize-y"
                 />
                 <div className="mt-3 flex justify-end">

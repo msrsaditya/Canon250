@@ -25,6 +25,14 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidUsername(username) {
+      return username is string
+        && username.size() >= 3
+        && username.size() <= 24
+        && username.matches('^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$')
+        && !username.matches('.*\\.\\..*');
+    }
+
     function isValidMediaId(mediaId) {
       return mediaId is string && mediaId.size() >= 9 && mediaId.size() <= 12 && mediaId.matches('^tt[0-9]{7,10}$');
     }
@@ -45,10 +53,31 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
+    // --- Validation Blueprint: UsernameReservation ---
+    function isValidUsernameReservation(data, username) {
+      return data.keys().hasAll(['uid', 'username', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'email', 'createdAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.username is string
+        && data.username.size() >= 3
+        && data.username.size() <= 24
+        && data.username == username
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && request.auth.token.email is string
+        && data.email == request.auth.token.email.lower()
+        && data.createdAt is timestamp;
+    }
+
     // --- Validation Blueprint: UserProfile ---
     function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'username', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'username', 'createdAt', 'updatedAt'])
         && data.uid is string
         && data.uid.size() >= 1
         && data.uid.size() <= 128
@@ -60,6 +89,9 @@ service cloud.firestore {
         && data.photoURL is string
         && data.photoURL.size() <= 500
         && (data.photoURL == '' || data.photoURL.matches('^https?://.*'))
+        && data.username is string
+        && data.username.size() <= 24
+        && (data.username == '' || isValidUsername(data.username))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -129,9 +161,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // --- Collection: /usernames/{username} ---
+    match /usernames/{username} {
+      // Exact-handle lookup for pre-auth username sign-in; directory listing strictly blocked
+      allow get: if isValidUsername(username);
+      allow list: if false;
+
+      // Signed-in owner may reserve a unique handle bound strictly to their own UID and token email
+      allow create: if isSignedIn()
+        && isValidUsername(username)
+        && isValidUsernameReservation(incoming(), username)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidUsername(username)
+        && existing().uid == request.auth.uid;
+    }
+
     // --- Collection: /users/{userId} ---
     match /users/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
       allow list: if false;
 
       allow create: if isVerifiedUser()
@@ -149,22 +200,22 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Refresh profile display fields
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          // Action: Refresh profile display fields or link claimed username
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'username', 'updatedAt'])
         );
 
       allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
 
       // --- Subcollection: /users/{userId}/entries/{mediaId} ---
       match /entries/{mediaId} {
-        allow get: if isSignedIn()
+        allow get: if isVerifiedUser()
           && isValidId(userId)
           && isValidMediaId(mediaId)
           && isOwner(userId)
           && parentUserExists(userId);
 
         // Cost-safe, rule-enforced query: no get()/exists() inside allow list
-        allow list: if isSignedIn()
+        allow list: if isVerifiedUser()
           && isOwner(userId)
           && resource.data.ownerId == request.auth.uid;
 

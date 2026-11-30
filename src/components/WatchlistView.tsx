@@ -61,7 +61,7 @@ export function WatchlistView({
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 sm:pb-6 border-b border-[#1E212B]">
         <div>
           <h1 className="font-serif text-[28px] leading-[1.15] sm:text-4xl font-medium tracking-tight text-[#F3F2EE]">
-            Watchlist Queue
+            Watchlist
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-[#8E919E] font-mono tabular-nums">
             {totalMovieCount} {totalMovieCount === 1 ? 'movie' : 'movies'} · {totalTvCount}{' '}
@@ -112,7 +112,7 @@ export function WatchlistView({
         <div className="py-16 sm:py-20 px-6 text-center">
           <p className="font-serif text-xl text-[#F3F2EE]">Your watchlist is clear</p>
           <p className="mt-2 text-sm text-[#8E919E] max-w-md mx-auto">
-            Bookmark movies or TV shows from the IMDb Top 250 lists—or use Pick Next—to queue your upcoming screenings.
+            Bookmark movies or TV shows from the IMDb Top 250 lists—or use Pick Next—to save titles for later.
           </p>
           <button
             type="button"

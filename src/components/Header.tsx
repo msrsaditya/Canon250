@@ -1,12 +1,14 @@
 import { BarChart3, Bookmark, Film, Shuffle, Tv, User } from 'lucide-react';
 import type { ActiveTab } from '../types/media';
 
+export type AccountStatus = 'signed-out' | 'unverified' | 'verified';
+
 interface HeaderProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   onOpenPickNext: () => void;
   onOpenAccount: () => void;
-  isAuthenticated: boolean;
+  accountStatus: AccountStatus;
   chromeVisible: boolean;
   onRevealChrome: () => void;
   onScrollToTop: () => void;
@@ -29,12 +31,17 @@ export function Header({
   onSelectTab,
   onOpenPickNext,
   onOpenAccount,
-  isAuthenticated,
+  accountStatus,
   chromeVisible,
   onRevealChrome,
   onScrollToTop,
 }: HeaderProps) {
-  const accountLabel = isAuthenticated ? 'Account' : 'Sign In';
+  const accountLabel =
+    accountStatus === 'verified'
+      ? 'Account'
+      : accountStatus === 'unverified'
+        ? 'Verify Email'
+        : 'Sign In';
 
   const handleNavClick = (id: ActiveTab) => {
     if (activeTab === id) {
@@ -95,9 +102,11 @@ export function Header({
               type="button"
               onClick={onOpenAccount}
               className={`relative py-5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isAuthenticated
+                accountStatus === 'verified'
                   ? 'text-[#F5C518] hover:text-[#F3F2EE]'
-                  : 'text-[#8E919E] hover:text-[#F3F2EE]'
+                  : accountStatus === 'unverified'
+                    ? 'text-[#FBBF24] hover:text-[#F3F2EE]'
+                    : 'text-[#8E919E] hover:text-[#F3F2EE]'
               }`}
             >
               {accountLabel}
@@ -111,9 +120,11 @@ export function Header({
               onClick={onOpenAccount}
               aria-label={accountLabel}
               className={`md:hidden inline-flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isAuthenticated
+                accountStatus === 'verified'
                   ? 'border-[#3B3318] text-[#F5C518] bg-[#161510]'
-                  : 'border-[#252935] text-[#B7B9C2] hover:text-white'
+                  : accountStatus === 'unverified'
+                    ? 'border-[#4A3818] text-[#FBBF24] bg-[#19150E]'
+                    : 'border-[#252935] text-[#B7B9C2] hover:text-white'
               }`}
             >
               <User className="w-3.5 h-3.5" aria-hidden="true" />

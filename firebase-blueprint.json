@@ -23,6 +23,12 @@
           "maxLength": 500,
           "pattern": "^(|https?://.*)$"
         },
+        "username": {
+          "type": "string",
+          "description": "Optional normalized lowercase handle (3-24 chars) or empty string.",
+          "maxLength": 24,
+          "pattern": "^(|[a-z0-9][a-z0-9._]{1,22}[a-z0-9])$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -34,7 +40,40 @@
           "description": "Server timestamp of the last profile update."
         }
       },
-      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+      "required": ["uid", "displayName", "photoURL", "username", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Unique lowercase username reservation mapping a handle to its owner UID and login email for username-or-email sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this username.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Normalized lowercase username matching the document ID.",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Lowercased Firebase Auth login email bound to this username.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the username was reserved."
+        }
+      },
+      "required": ["uid", "username", "email", "createdAt"]
     },
     "TrackerEntry": {
       "title": "TrackerEntry",
@@ -113,9 +152,13 @@
     }
   },
   "firestore": {
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique lowercase username lookup documents enabling username-or-email sign-in while blocking collection listing."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user account root document for authenticated Canon 250 users."
+      "description": "Private user account root document for authenticated, email-verified Canon 250 users."
     },
     "/users/{userId}/entries/{mediaId}": {
       "schema": { "$ref": "#/entities/TrackerEntry" },

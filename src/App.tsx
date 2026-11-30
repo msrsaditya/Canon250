@@ -54,7 +54,7 @@ import {
   syncCloudIdRegistryInPlace,
   syncEntriesBatchToFirestore,
 } from './services/firestoreSync';
-import { Header } from './components/Header';
+import { Header, type AccountStatus } from './components/Header';
 import { ProgressStrip } from './components/ProgressStrip';
 import { SpotlightBanner } from './components/SpotlightBanner';
 import { FilterToolbar } from './components/FilterToolbar';
@@ -109,7 +109,7 @@ function loadInitialTrackerState(): TrackerState {
 }
 
 export default function App() {
-  const { user, authReady } = useAuth();
+  const { user, authReady, isEmailVerified, refreshVerificationStatus } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('movies');
   const [localState, setLocalState] = useState<TrackerState>(() =>
     loadInitialTrackerState(),
@@ -121,6 +121,8 @@ export default function App() {
   const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
   const [cloudReady, setCloudReady] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [profileUsername, setProfileUsername] = useState<string>('');
+  const [checkingVerification, setCheckingVerification] = useState<boolean>(false);
   const [syncAttempt, setSyncAttempt] = useState<number>(0);
   const [importingLocal, setImportingLocal] = useState<boolean>(false);
   const cloudRegistryRef = useRef<CloudIdRegistry>(createCloudIdRegistry());
@@ -142,8 +144,14 @@ export default function App() {
   const [accountModalOpen, setAccountModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const isAuthenticated = Boolean(authReady && user);
-  const trackerState = isAuthenticated ? cloudState : localState;
+  const isCloudSyncEnabled = Boolean(authReady && user && isEmailVerified);
+  const isUnverifiedAccount = Boolean(authReady && user && !isEmailVerified);
+  const accountStatus: AccountStatus = isCloudSyncEnabled
+    ? 'verified'
+    : isUnverifiedAccount
+      ? 'unverified'
+      : 'signed-out';
+  const trackerState = isCloudSyncEnabled ? cloudState : localState;
   const trackerStateRef = useRef<TrackerState>(trackerState);
   trackerStateRef.current = trackerState;
   const hasOverlayOpen = Boolean(selectedItemId || pickNextOpen || accountModalOpen);
@@ -187,12 +195,13 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (!user) {
+    if (!user || !isEmailVerified) {
       clearCloudIdRegistry(cloudRegistryRef.current);
       setCloudState({ version: 1, entries: {} });
       setCloudSyncing(false);
       setCloudReady(false);
       setCloudError(null);
+      setProfileUsername('');
       return;
     }
 
@@ -205,8 +214,9 @@ export default function App() {
 
     void (async () => {
       try {
-        await ensureUserProfile(user);
+        const { username } = await ensureUserProfile(user);
         if (cancelled) return;
+        setProfileUsername(username);
 
         unsubscribe = subscribeUserEntries(
           user.uid,
@@ -235,7 +245,7 @@ export default function App() {
       cancelled = true;
       if (unsubscribe) unsubscribe();
     };
-  }, [authReady, user, syncAttempt]);
+  }, [authReady, isEmailVerified, user, syncAttempt]);
 
   const handleRetryCloudSync = useCallback(() => {
     setSyncAttempt((prev) => prev + 1);
@@ -244,6 +254,20 @@ export default function App() {
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
   }, []);
+
+  const handleQuickRefreshVerification = useCallback(async () => {
+    setCheckingVerification(true);
+    try {
+      const verified = await refreshVerificationStatus();
+      if (verified) {
+        showToast('Email verified — activating cloud sync.');
+      } else {
+        showToast('Not verified yet — click the link in your inbox, then refresh.');
+      }
+    } finally {
+      setCheckingVerification(false);
+    }
+  }, [refreshVerificationStatus, showToast]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -346,13 +370,13 @@ export default function App() {
     showToast(
       cloudError
         ? 'Cloud sync failed — click Retry in the banner above to reconnect.'
-        : 'Syncing your cloud archive… please wait a moment.',
+        : 'Syncing your cloud library… please wait a moment.',
     );
   }, [cloudError, showToast]);
 
   const applyEntryMutation = useCallback(
     (mediaId: string, mutate: (prev: TrackerState) => TrackerState): boolean => {
-      if (isAuthenticated && user) {
+      if (isCloudSyncEnabled && user) {
         if (!cloudReady) {
           notifyCloudUnavailable();
           return false;
@@ -371,7 +395,7 @@ export default function App() {
         return true;
       }
     },
-    [cloudReady, isAuthenticated, notifyCloudUnavailable, persistSingleEntry, user],
+    [cloudReady, isCloudSyncEnabled, notifyCloudUnavailable, persistSingleEntry, user],
   );
 
   const handleSelectTab = useCallback((tab: ActiveTab) => {
@@ -454,7 +478,7 @@ export default function App() {
         hasTrackedActivity(entry),
       ).length;
 
-      if (isAuthenticated && user) {
+      if (isCloudSyncEnabled && user) {
         if (!cloudReady) {
           notifyCloudUnavailable();
           return { ok: false, partial: false };
@@ -470,7 +494,7 @@ export default function App() {
           );
           setCloudError(null);
           showToast(
-            `Replaced cloud archive with ${count} tracked ${count === 1 ? 'title' : 'titles'}`,
+            `Replaced cloud library with ${count} tracked ${count === 1 ? 'title' : 'titles'}`,
           );
           return { ok: true, activeCount: count };
         } catch (err) {
@@ -489,17 +513,17 @@ export default function App() {
       } else {
         setLocalState(next);
         showToast(
-          `Replaced local archive (${activeCount} tracked ${activeCount === 1 ? 'title' : 'titles'})`,
+          `Replaced local library (${activeCount} tracked ${activeCount === 1 ? 'title' : 'titles'})`,
         );
         return { ok: true, activeCount };
       }
     },
-    [cloudReady, isAuthenticated, notifyCloudUnavailable, showToast, user],
+    [cloudReady, isCloudSyncEnabled, notifyCloudUnavailable, showToast, user],
   );
 
   const handleMergeImportState = useCallback(
     async (imported: TrackerState): Promise<CloudMutationResult> => {
-      if (isAuthenticated && user) {
+      if (isCloudSyncEnabled && user) {
         if (!cloudReady) {
           notifyCloudUnavailable();
           return { ok: false, partial: false };
@@ -511,7 +535,7 @@ export default function App() {
         );
 
         if (mergedCount === 0) {
-          showToast('Your cloud archive already includes everything in this backup.');
+          showToast('Your cloud library already includes everything in this backup.');
           return { ok: true, activeCount: 0 };
         }
 
@@ -526,7 +550,7 @@ export default function App() {
           );
           setCloudError(null);
           showToast(
-            `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your cloud archive`,
+            `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your cloud library`,
           );
           return { ok: true, activeCount: mergedCount };
         } catch (err) {
@@ -549,17 +573,17 @@ export default function App() {
         }
         showToast(
           mergedCount === 0
-            ? 'Your archive already includes everything in this backup.'
-            : `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your archive`,
+            ? 'Your library already includes everything in this backup.'
+            : `Merged ${mergedCount} ${mergedCount === 1 ? 'title' : 'titles'} into your library`,
         );
         return { ok: true, activeCount: mergedCount };
       }
     },
-    [cloudReady, isAuthenticated, localState, notifyCloudUnavailable, showToast, user],
+    [cloudReady, isCloudSyncEnabled, localState, notifyCloudUnavailable, showToast, user],
   );
 
   const handleClearAll = useCallback(async (): Promise<CloudMutationResult> => {
-    if (isAuthenticated && user) {
+    if (isCloudSyncEnabled && user) {
       if (!cloudReady) {
         notifyCloudUnavailable();
         return { ok: false, partial: false };
@@ -591,10 +615,10 @@ export default function App() {
       showToast('Cleared local progress');
       return { ok: true };
     }
-  }, [cloudReady, isAuthenticated, notifyCloudUnavailable, showToast, user]);
+  }, [cloudReady, isCloudSyncEnabled, notifyCloudUnavailable, showToast, user]);
 
   const handleSyncLocalToCloud = useCallback(async () => {
-    if (!user || !cloudReady) return;
+    if (!isCloudSyncEnabled || !user || !cloudReady) return;
     setImportingLocal(true);
     try {
       const { mergedEntries, entriesToUpload, mergedCount } = mergeTrackerStates(
@@ -605,7 +629,7 @@ export default function App() {
       if (mergedCount === 0) {
         setLocalState(createEmptyTrackerState());
         setCloudError(null);
-        showToast('Cloud archive is already up to date.');
+        showToast('Cloud library is already up to date.');
         return;
       }
 
@@ -635,7 +659,7 @@ export default function App() {
     } finally {
       setImportingLocal(false);
     }
-  }, [cloudReady, localState, showToast, user]);
+  }, [cloudReady, isCloudSyncEnabled, localState, showToast, user]);
 
   return (
     <div className="min-h-[100dvh] bg-[#0D0E11] text-[#F3F2EE] flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
@@ -644,19 +668,49 @@ export default function App() {
         onSelectTab={handleSelectTab}
         onOpenPickNext={() => setPickNextOpen(true)}
         onOpenAccount={() => setAccountModalOpen(true)}
-        isAuthenticated={isAuthenticated}
+        accountStatus={accountStatus}
         chromeVisible={chromeVisible}
         onRevealChrome={revealChrome}
         onScrollToTop={scrollToTopSmooth}
       />
 
-      {isAuthenticated && !cloudReady && !cloudError && (
+      {isUnverifiedAccount && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-[#191610] border-b border-[#3A2E14] px-4 py-2 text-xs text-[#E8DFC8] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
+        >
+          <span>
+            Verify <strong className="font-medium text-[#F3F2EE]">{user?.email}</strong> to
+            activate cloud sync.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={checkingVerification}
+              onClick={handleQuickRefreshVerification}
+              className="px-2.5 py-1 text-xs font-semibold text-[#0D0E11] bg-[#EAB308] hover:bg-[#F5C518] disabled:opacity-60 rounded transition-colors cursor-pointer"
+            >
+              {checkingVerification ? 'Checking…' : "I've verified"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccountModalOpen(true)}
+              className="px-2.5 py-1 text-xs font-medium text-[#E8DFC8] hover:text-white bg-[#241E12] border border-[#4A3B1B] rounded transition-colors cursor-pointer"
+            >
+              Verify options
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isCloudSyncEnabled && !cloudReady && !cloudError && (
         <div
           role="status"
           aria-live="polite"
           className="bg-[#151821] border-b border-[#232735] px-4 py-2 text-center text-xs text-[#B7B9C2]"
         >
-          Syncing your cloud archive…
+          Syncing your cloud library…
         </div>
       )}
 
@@ -666,7 +720,7 @@ export default function App() {
           className="bg-[#2B1719] border-b border-[#5B252A] px-4 py-2.5 text-xs text-[#FCA5A5] flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5"
         >
           <span>{cloudError}</span>
-          {isAuthenticated && (
+          {isCloudSyncEnabled && (
             <button
               type="button"
               onClick={handleRetryCloudSync}
@@ -797,7 +851,7 @@ export default function App() {
           <InsightsView
             insights={insights}
             trackerState={trackerState}
-            isAuthenticated={isAuthenticated}
+            isAuthenticated={isCloudSyncEnabled}
             cloudReady={cloudReady}
             userEmail={user?.email ?? null}
             onOpenAccount={() => setAccountModalOpen(true)}
@@ -813,7 +867,7 @@ export default function App() {
         <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6F7382]">
           <p className="font-serif text-sm text-[#9A9CA6]">Canon 250</p>
           <p className="font-mono tabular-nums">
-            {isAuthenticated
+            {isCloudSyncEnabled
               ? '250 Top Movies · 250 Top TV Shows · Cloud sync active'
               : '250 Top Movies · 250 Top TV Shows'}
           </p>
@@ -855,6 +909,8 @@ export default function App() {
           syncedEntryCount={syncedEntryCount}
           localActivityCount={localActivityCount}
           importingLocal={importingLocal}
+          profileUsername={profileUsername}
+          onUsernameClaimed={setProfileUsername}
           onSyncLocalToCloud={handleSyncLocalToCloud}
           onRetrySync={handleRetryCloudSync}
         />

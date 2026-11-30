@@ -11,9 +11,17 @@ import {
   computeInsights,
   computeListSummary,
   filterAndSortItems,
+  formatCompletionPercent,
+  formatEpisodesTimeSummary,
   formatItemRuntime,
+  formatListImdbAvg,
+  formatListPersonalAvg,
+  formatListRatingDelta,
   formatRank,
+  formatRational,
   formatRuntime,
+  formatSignedRational,
+  formatTotalHours,
   formatYearSpan,
   hasEntryActivity,
   logRewatch,
@@ -598,4 +606,167 @@ test('getResizedImdbImageUrl rewrites full-size Amazon/IMDb URLs without mutatin
     'https://example.com/custom.webp',
   );
   assert.equal(getResizedImdbImageUrl('', 160), '');
+});
+
+test('exact rational formatters eliminate IEEE-754 drift, half-up bugs, and -0.00 artifacts', () => {
+  // Classic JS toFixed(2) failures: 8.725 -> "8.72", 1.005 -> "1.00", -0.0001 -> "-0.00"
+  assert.equal(formatRational(349, 40, 2), '8.73');
+  assert.equal(formatRational(-9, 40, 2), '-0.23');
+  assert.equal(formatRational(201, 200, 2), '1.01');
+  assert.equal(formatRational(-1, 10000, 2), '0.00');
+  assert.equal(formatSignedRational(-1, 10000, 2), '0.00');
+  assert.equal(formatSignedRational(0, 10, 2), '0.00');
+  assert.equal(formatSignedRational(4, 30, 2), '+0.13');
+  assert.equal(formatSignedRational(-5, 30, 2), '-0.17');
+
+  // Completion percentage truthfulness guards
+  assert.equal(formatCompletionPercent(0, 250, 1), '0.0%');
+  assert.equal(formatCompletionPercent(1, 250, 1), '0.4%');
+  assert.equal(formatCompletionPercent(7, 250, 1), '2.8%');
+  assert.equal(formatCompletionPercent(250, 250, 1), '100.0%');
+  assert.equal(formatCompletionPercent(1, 5000, 1), '<0.1%');
+  assert.equal(formatCompletionPercent(4999, 5000, 1), '>99.9%');
+
+  // formatTotalHours never truncates minutes at >= 100h
+  assert.equal(formatTotalHours(0), '0m');
+  assert.equal(formatTotalHours(-10), '0m');
+  assert.equal(formatTotalHours(59), '59m');
+  assert.equal(formatTotalHours(60), '1h');
+  assert.equal(formatTotalHours(6000), '100h');
+  assert.equal(formatTotalHours(6059), '100h 59m');
+  assert.equal(formatTotalHours(60001), '1,000h 1m');
+});
+
+test('computeListSummary prevents double-rounding on ratingDelta and counts movie rewatches accurately', () => {
+  // Find three movies with IMDb ratings 8.5, 8.5, 8.6 (or synthesize with catalog items)
+  const rated85 = TOP_250_MOVIES.filter((m) => m.imdbRating === 8.5);
+  const rated86 = TOP_250_MOVIES.filter((m) => m.imdbRating === 8.6);
+  assert.ok(rated85.length >= 2 && rated86.length >= 1);
+
+  let state = createEmptyTrackerState();
+  state = setPersonalRating(state, rated85[0].id, 9);
+  state = setPersonalRating(state, rated85[1].id, 9);
+  state = setPersonalRating(state, rated86[0].id, 8);
+
+  const summary = computeListSummary(TOP_250_MOVIES, state);
+  // Personal avg: 26/3 = 8.6666... -> 8.67
+  // IMDb avg: 25.6/3 = 8.5333... -> 8.53
+  // Exact delta: (26 - 25.6)/3 = +0.1333... -> +0.13 (NOT 8.67 - 8.53 = +0.14!)
+  assert.equal(formatListPersonalAvg(summary, 2), '8.67');
+  assert.equal(formatListImdbAvg(summary, 2), '8.53');
+  assert.equal(formatListRatingDelta(summary, 2), '+0.13');
+
+  // Movie rewatches multiply runtime by total viewings
+  const shawshank = TOP_250_MOVIES[0]; // 142m
+  const godfather = TOP_250_MOVIES[1]; // 175m
+  const darkKnight = TOP_250_MOVIES[2]; // 152m
+  let rewatchState = createEmptyTrackerState();
+  rewatchState = toggleWatched(rewatchState, shawshank);
+  rewatchState = updateEntryDetails(rewatchState, shawshank, { rewatchCount: 3 });
+  rewatchState = toggleWatched(rewatchState, godfather);
+  rewatchState = toggleWatched(rewatchState, darkKnight);
+
+  const rewatchSummary = computeListSummary(TOP_250_MOVIES, rewatchState);
+  assert.equal(rewatchSummary.watched, 3);
+  assert.equal(rewatchSummary.totalViewings, 5);
+  assert.equal(rewatchSummary.rewatchesLogged, 2);
+  assert.equal(
+    rewatchSummary.totalMinutesWatched,
+    3 * (shawshank.runtimeMins ?? 0) +
+      (godfather.runtimeMins ?? 0) +
+      (darkKnight.runtimeMins ?? 0),
+  );
+  assert.equal(formatTotalHours(rewatchSummary.totalMinutesWatched), '12h 33m');
+});
+
+test('TV missing-runtime episodes and full insights mathematical conservation invariants hold', () => {
+  const shawshank = TOP_250_MOVIES[0]; // 9.3, 142m
+  const godfather = TOP_250_MOVIES[1]; // 9.2, 175m
+  const darkKnight = TOP_250_MOVIES[2]; // 9.0, 152m
+  const angryMen = TOP_250_MOVIES[4]; // watchlist
+  const breakingBad = TOP_250_SHOWS[0]; // 9.5, 48m/ep
+  const panchayat = TOP_250_SHOWS.find((s) => s.runtimeMins === null)!;
+  assert.ok(panchayat, 'Expected at least one TV show with null runtime');
+
+  // Panchayat only: logging 16 episodes must NEVER render "16 ep · 0m"
+  let nullOnlyState = updateEntryDetails(createEmptyTrackerState(), panchayat, {
+    episodesWatched: 16,
+  });
+  const nullOnlySummary = computeListSummary(TOP_250_SHOWS, nullOnlyState);
+  assert.equal(nullOnlySummary.episodesLogged, 16);
+  assert.equal(nullOnlySummary.episodesWithoutRuntime, 16);
+  assert.equal(nullOnlySummary.totalMinutesWatched, 0);
+  assert.equal(formatEpisodesTimeSummary(nullOnlySummary), '16 ep · runtime unlisted');
+
+  // Mixed full scenario
+  let state = createEmptyTrackerState();
+  state = setPersonalRating(state, shawshank.id, 10);
+  state = updateEntryDetails(state, shawshank, { rewatchCount: 3 });
+  state = setPersonalRating(state, godfather.id, 9);
+  state = setPersonalRating(state, darkKnight.id, 8);
+  state = toggleWatchlist(state, angryMen);
+  state = setPersonalRating(state, breakingBad.id, 10);
+  state = updateEntryDetails(state, breakingBad, { episodesWatched: 62 });
+  state = updateEntryDetails(state, panchayat, { episodesWatched: 16 });
+  state = toggleWatchlist(state, panchayat);
+
+  // Inject an out-of-range rating on another entry to verify both summary & distribution reject it identically
+  const corruptedItem = TOP_250_MOVIES[10];
+  state = {
+    ...state,
+    entries: {
+      ...state.entries,
+      [corruptedItem.id]: {
+        watched: false,
+        watchlist: false,
+        personalRating: 0,
+        watchedDate: null,
+        rewatchCount: 0,
+        episodesWatched: 0,
+        notes: '',
+        updatedAt: '2026-11-29T00:00:00.000Z',
+      },
+    },
+  };
+
+  const insights = computeInsights(TOP_250_MOVIES, TOP_250_SHOWS, state);
+
+  // Conservation laws
+  assert.equal(insights.movies.watched + insights.shows.watched, insights.combined.watched);
+  assert.equal(insights.movies.watched + insights.movies.unwatched, 250);
+  assert.equal(insights.shows.watched + insights.shows.unwatched, 250);
+  assert.equal(insights.combined.watched + insights.combined.unwatched, 500);
+  assert.equal(
+    insights.movies.totalMinutesWatched + insights.shows.totalMinutesWatched,
+    insights.combined.totalMinutesWatched,
+  );
+  assert.equal(insights.movies.ratedCount + insights.shows.ratedCount, insights.combined.ratedCount);
+  assert.equal(insights.combined.ratedCount, 4);
+
+  // Exact rating totals: (10+9+8+10)/4 = 9.25 vs IMDb (9.3+9.2+9.1+9.5)/4 = 9.275 -> 9.28; delta = -0.025 -> -0.03
+  assert.equal(darkKnight.imdbRating, 9.1);
+  assert.equal(formatListPersonalAvg(insights.combined, 2), '9.25');
+  assert.equal(formatListImdbAvg(insights.combined, 2), '9.28');
+  assert.equal(formatListRatingDelta(insights.combined, 2), '-0.03');
+  assert.equal(formatEpisodesTimeSummary(insights.shows), '78 ep · 49h 36m+');
+  assert.equal(formatTotalHours(insights.combined.totalMinutesWatched), '62h 9m');
+
+  // Decades partition all 500 items cleanly
+  const totalDecadeItems = insights.decades.reduce((acc, d) => acc + d.total, 0);
+  const totalDecadeWatched = insights.decades.reduce((acc, d) => acc + d.watched, 0);
+  assert.equal(totalDecadeItems, 500);
+  assert.equal(totalDecadeWatched, insights.combined.watched);
+
+  // All 27 genres present (no silent truncation to 12)
+  assert.equal(insights.genres.length, 27);
+
+  // Rating distribution counts sum strictly to combined.ratedCount and shares sum to 100%
+  const distCountSum = insights.ratingDistribution.reduce((acc, r) => acc + r.count, 0);
+  const distPctSum = insights.ratingDistribution.reduce((acc, r) => acc + r.percentage, 0);
+  assert.equal(distCountSum, insights.combined.ratedCount);
+  assert.ok(Math.abs(distPctSum - 100) < 1e-12);
+  assert.equal(insights.ratingDistribution.find((r) => r.score === 10)?.count, 2);
+  assert.equal(insights.ratingDistribution.find((r) => r.score === 10)?.percentage, 50);
+  assert.equal(insights.ratingDistribution.find((r) => r.score === 9)?.percentage, 25);
+  assert.equal(insights.ratingDistribution.find((r) => r.score === 8)?.percentage, 25);
 });

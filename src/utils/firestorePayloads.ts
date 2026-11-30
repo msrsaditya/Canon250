@@ -3,18 +3,25 @@ import type { UserEntry } from '../types/media';
 export const MAX_UID_LENGTH = 128;
 export const MAX_DISPLAY_NAME_LENGTH = 100;
 export const MAX_PHOTO_URL_LENGTH = 500;
+export const MIN_USERNAME_LENGTH = 3;
+export const MAX_USERNAME_LENGTH = 24;
+export const MAX_EMAIL_LENGTH = 254;
+export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_NOTES_LENGTH = 2000;
 export const MAX_REWATCH_COUNT = 99;
 export const MAX_EPISODES_WATCHED = 2000;
 
 export const UID_REGEX = /^[a-zA-Z0-9_-]+$/;
+export const USERNAME_REGEX = /^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/;
 export const MEDIA_ID_REGEX = /^tt[0-9]{7,10}$/;
 export const LEGACY_MEDIA_ID_REGEX = /^(movie|tv)-[0-9]{3}$/;
 export const WATCHED_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+export const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface SanitizedUserProfileFields {
   displayName: string;
   photoURL: string;
+  username: string;
 }
 
 export interface SanitizedTrackerEntryFields {
@@ -73,15 +80,62 @@ export function isValidCalendarDate(value: unknown): value is string {
   );
 }
 
+export function normalizeUsername(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().replace(/^@+/, '').toLowerCase();
+  return trimmed;
+}
+
+export function isValidUsername(username: unknown): username is string {
+  return (
+    typeof username === 'string' &&
+    username.length >= MIN_USERNAME_LENGTH &&
+    username.length <= MAX_USERNAME_LENGTH &&
+    USERNAME_REGEX.test(username) &&
+    !username.includes('..')
+  );
+}
+
+export function isEmailIdentifier(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length >= 3 && trimmed.length <= MAX_EMAIL_LENGTH && trimmed.includes('@');
+}
+
+export function isValidEmailAddress(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim().toLowerCase();
+  return (
+    trimmed.length >= 3 &&
+    trimmed.length <= MAX_EMAIL_LENGTH &&
+    BASIC_EMAIL_REGEX.test(trimmed)
+  );
+}
+
+export function validatePasswordInput(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (password.length > 128) {
+    return 'Password must be 128 characters or fewer.';
+  }
+  return null;
+}
+
 export function sanitizeUserProfileFields(input: {
   displayName?: string | null;
   photoURL?: string | null;
   email?: string | null;
+  username?: string | null;
 }): SanitizedUserProfileFields {
+  const normalizedUsername = normalizeUsername(input.username);
+  const username = isValidUsername(normalizedUsername) ? normalizedUsername : '';
+
   const fallbackName =
-    typeof input.email === 'string' && input.email.includes('@')
+    username ||
+    (typeof input.email === 'string' && input.email.includes('@')
       ? input.email.split('@')[0]
-      : 'Cinema Member';
+      : 'User');
 
   const rawName =
     typeof input.displayName === 'string' && input.displayName.trim().length > 0
@@ -98,7 +152,7 @@ export function sanitizeUserProfileFields(input: {
     photoURL = input.photoURL.trim().slice(0, MAX_PHOTO_URL_LENGTH);
   }
 
-  return { displayName, photoURL };
+  return { displayName, photoURL, username };
 }
 
 export function sanitizeTrackerEntryFields(

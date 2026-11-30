@@ -22,6 +22,8 @@ import {
   isLegacyMediaId,
   isValidMediaId,
   isValidUid,
+  isValidUsername,
+  normalizeUsername,
   sanitizeTrackerEntryFields,
   sanitizeUserProfileFields,
 } from '../utils/firestorePayloads';
@@ -171,20 +173,96 @@ function formatTimestampToIso(value: unknown): string {
   return new Date().toISOString();
 }
 
-export async function ensureUserProfile(user: User): Promise<void> {
-  if (!isValidUid(user.uid)) return;
+/**
+ * Resolves a normalized username handle to its bound login email via /usernames/{username}.
+ * Returns null if the handle is invalid or does not exist.
+ */
+export async function lookupEmailByUsername(rawUsername: string): Promise<string | null> {
+  const handle = normalizeUsername(rawUsername);
+  if (!isValidUsername(handle)) return null;
+
+  const path = `usernames/${handle}`;
+  try {
+    const snap = await getDoc(doc(db, 'usernames', handle));
+    if (!snap.exists()) return null;
+    const email = snap.data()?.email;
+    return typeof email === 'string' && email.includes('@') ? email : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function isUsernameAvailable(rawUsername: string): Promise<boolean> {
+  const handle = normalizeUsername(rawUsername);
+  if (!isValidUsername(handle)) return false;
+
+  const path = `usernames/${handle}`;
+  try {
+    const snap = await getDoc(doc(db, 'usernames', handle));
+    return !snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+/**
+ * Reserves a unique lowercase username for the signed-in user at /usernames/{username}.
+ * Because firestore.rules forbids updates on /usernames, colliding claims fail cleanly.
+ */
+export async function reserveUsername(
+  uid: string,
+  rawUsername: string,
+  email: string,
+): Promise<string> {
+  const handle = normalizeUsername(rawUsername);
+  if (!isValidUid(uid) || !isValidUsername(handle)) {
+    throw new Error('Username must be 3–24 characters using letters, numbers, periods, or underscores.');
+  }
+  const normalizedEmail = email.trim().toLowerCase();
+  const path = `usernames/${handle}`;
+  try {
+    await setDoc(doc(db, 'usernames', handle), {
+      uid,
+      username: handle,
+      email: normalizedEmail,
+      createdAt: serverTimestamp(),
+    });
+    return handle;
+  } catch (error) {
+    if (getErrorCode(error) === 'permission-denied') {
+      throw new Error('That username is already taken. Please choose another.');
+    }
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+async function resolveOwnedUsernameFromDisplayName(
+  uid: string,
+  displayName: string | null | undefined,
+): Promise<string> {
+  const candidate = normalizeUsername(displayName);
+  if (!isValidUsername(candidate)) return '';
+  try {
+    const snap = await getDoc(doc(db, 'usernames', candidate));
+    if (snap.exists() && snap.data()?.uid === uid) {
+      return candidate;
+    }
+  } catch {
+    // Ignore transient lookup failures; profile will still initialize cleanly
+  }
+  return '';
+}
+
+export async function ensureUserProfile(user: User): Promise<{ username: string }> {
+  if (!isValidUid(user.uid)) return { username: '' };
 
   const path = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
-  const { displayName, photoURL } = sanitizeUserProfileFields({
-    displayName: user.displayName,
-    photoURL: user.photoURL,
-    email: user.email,
-  });
 
   let exists = false;
   let existingDisplayName: unknown = undefined;
   let existingPhotoURL: unknown = undefined;
+  let existingUsername: unknown = undefined;
 
   try {
     const snap = await getDoc(userRef);
@@ -193,18 +271,39 @@ export async function ensureUserProfile(user: User): Promise<void> {
       const data = snap.data();
       existingDisplayName = data?.displayName;
       existingPhotoURL = data?.photoURL;
+      existingUsername = data?.username;
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
 
+  let resolvedUsername =
+    typeof existingUsername === 'string' && isValidUsername(existingUsername)
+      ? existingUsername
+      : '';
+
+  if (!resolvedUsername) {
+    resolvedUsername = await resolveOwnedUsernameFromDisplayName(
+      user.uid,
+      user.displayName,
+    );
+  }
+
+  const { displayName, photoURL, username } = sanitizeUserProfileFields({
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+    email: user.email,
+    username: resolvedUsername,
+  });
+
   // Skip redundant writes when the stored profile is already up to date.
   if (
     exists &&
     existingDisplayName === displayName &&
-    existingPhotoURL === photoURL
+    existingPhotoURL === photoURL &&
+    existingUsername === username
   ) {
-    return;
+    return { username };
   }
 
   try {
@@ -212,6 +311,7 @@ export async function ensureUserProfile(user: User): Promise<void> {
       await updateDoc(userRef, {
         displayName,
         photoURL,
+        username,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -219,6 +319,7 @@ export async function ensureUserProfile(user: User): Promise<void> {
         uid: user.uid,
         displayName,
         photoURL,
+        username,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -229,6 +330,56 @@ export async function ensureUserProfile(user: User): Promise<void> {
       exists ? OperationType.UPDATE : OperationType.CREATE,
       path,
     );
+  }
+
+  return { username };
+}
+
+/**
+ * Allows an already-verified user (such as a Google Sign-In user) to claim a unique
+ * @username handle and link it to their UserProfile document.
+ */
+export async function claimUsernameForVerifiedUser(
+  user: User,
+  rawUsername: string,
+): Promise<string> {
+  if (!user.emailVerified || !user.email) {
+    throw new Error('Verify your email address before claiming a username.');
+  }
+  const handle = normalizeUsername(rawUsername);
+  if (!isValidUsername(handle)) {
+    throw new Error(
+      'Username must be 3–24 characters using letters, numbers, periods, or underscores.',
+    );
+  }
+
+  const available = await isUsernameAvailable(handle);
+  if (!available) {
+    throw new Error('That username is already taken. Please choose another.');
+  }
+
+  await reserveUsername(user.uid, handle, user.email);
+
+  const userRef = doc(db, 'users', user.uid);
+  const { displayName, photoURL, username } = sanitizeUserProfileFields({
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+    email: user.email,
+    username: handle,
+  });
+
+  try {
+    await updateDoc(userRef, {
+      displayName,
+      photoURL,
+      username,
+      updatedAt: serverTimestamp(),
+    });
+    return username;
+  } catch (error) {
+    // Clean up orphaned reservation if updating the profile fails
+    await deleteDoc(doc(db, 'usernames', handle)).catch(() => undefined);
+    handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
   }
 }
 

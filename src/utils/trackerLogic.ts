@@ -5,6 +5,7 @@ import type {
   ListSummary,
   MediaItem,
   PickNextCriteria,
+  RatingDistributionRow,
   TrackerState,
   UserEntry,
 } from '../types/media';
@@ -485,15 +486,27 @@ export function filterAndSortItems(
   });
 }
 
+function isValidPersonalRating(rating: number | null | undefined): rating is number {
+  return (
+    typeof rating === 'number' &&
+    Number.isInteger(rating) &&
+    rating >= 1 &&
+    rating <= 10
+  );
+}
+
 export function computeListSummary(items: MediaItem[], state: TrackerState): ListSummary {
   const total = items.length;
   let watched = 0;
   let watchlist = 0;
   let totalMinutesWatched = 0;
+  let totalViewings = 0;
+  let rewatchesLogged = 0;
   let episodesLogged = 0;
+  let episodesWithoutRuntime = 0;
   let ratedCount = 0;
-  let personalSum = 0;
-  let imdbSumOfRated = 0;
+  let personalRatingSum = 0;
+  let imdbRatingTenthsSum = 0;
 
   for (const item of items) {
     const entry = state.entries[item.id];
@@ -501,43 +514,55 @@ export function computeListSummary(items: MediaItem[], state: TrackerState): Lis
 
     if (entry?.watched) {
       watched += 1;
+      const viewings = Math.max(1, Math.floor(entry.rewatchCount || 1));
+      totalViewings += viewings;
+      rewatchesLogged += viewings - 1;
       if (item.type === 'movie') {
-        totalMinutesWatched += unitMins;
+        totalMinutesWatched += viewings * unitMins;
       }
     }
 
     if (item.type === 'tv' && entry && entry.episodesWatched > 0) {
-      episodesLogged += entry.episodesWatched;
-      totalMinutesWatched += entry.episodesWatched * unitMins;
+      const eps = Math.floor(entry.episodesWatched);
+      episodesLogged += eps;
+      if (item.runtimeMins === null) {
+        episodesWithoutRuntime += eps;
+      } else {
+        totalMinutesWatched += eps * item.runtimeMins;
+      }
     }
 
     if (entry?.watchlist) {
       watchlist += 1;
     }
 
-    if (entry?.personalRating !== null && entry?.personalRating !== undefined) {
+    if (isValidPersonalRating(entry?.personalRating)) {
       ratedCount += 1;
-      personalSum += entry.personalRating;
-      imdbSumOfRated += item.imdbRating;
+      personalRatingSum += entry.personalRating;
+      imdbRatingTenthsSum += Math.round(item.imdbRating * 10);
     }
   }
 
-  const personalAvgRating = ratedCount > 0 ? Number((personalSum / ratedCount).toFixed(2)) : null;
-  const imdbAvgOfRated = ratedCount > 0 ? Number((imdbSumOfRated / ratedCount).toFixed(2)) : null;
-  const ratingDelta =
-    personalAvgRating !== null && imdbAvgOfRated !== null
-      ? Number((personalAvgRating - imdbAvgOfRated).toFixed(2))
-      : null;
+  const personalAvgRating = ratedCount > 0 ? personalRatingSum / ratedCount : null;
+  const imdbAvgOfRated = ratedCount > 0 ? imdbRatingTenthsSum / (ratedCount * 10) : null;
+  const rawDelta =
+    ratedCount > 0 ? (personalRatingSum * 10 - imdbRatingTenthsSum) / (ratedCount * 10) : null;
+  const ratingDelta = rawDelta === null ? null : rawDelta === 0 ? 0 : rawDelta;
 
   return {
     total,
     watched,
     watchlist,
     unwatched: Math.max(0, total - watched),
-    percentage: total > 0 ? Number(((watched / total) * 100).toFixed(1)) : 0,
+    percentage: total > 0 ? (watched * 100) / total : 0,
     totalMinutesWatched,
+    totalViewings,
+    rewatchesLogged,
     episodesLogged,
+    episodesWithoutRuntime,
     ratedCount,
+    personalRatingSum,
+    imdbRatingTenthsSum,
     personalAvgRating,
     imdbAvgOfRated,
     ratingDelta,
@@ -577,7 +602,7 @@ export function computeInsights(
       genreMap.set(genre, gBucket);
     }
 
-    if (entry?.personalRating) {
+    if (entry && isValidPersonalRating(entry.personalRating)) {
       ratingCounts.set(entry.personalRating, (ratingCounts.get(entry.personalRating) ?? 0) + 1);
       favorites.push({ item, entry });
     }
@@ -589,28 +614,40 @@ export function computeInsights(
       label: `${decade}s`,
       watched: counts.watched,
       total: counts.total,
-      percentage: counts.total > 0 ? Number(((counts.watched / counts.total) * 100).toFixed(1)) : 0,
+      percentage: counts.total > 0 ? (counts.watched * 100) / counts.total : 0,
     }));
 
   const genres: BucketStat[] = Array.from(genreMap.entries())
-    .sort((a, b) => b[1].watched - a[1].watched || b[1].total - a[1].total)
-    .slice(0, 12)
     .map(([genre, counts]) => ({
       label: genre,
       watched: counts.watched,
       total: counts.total,
-      percentage: counts.total > 0 ? Number(((counts.watched / counts.total) * 100).toFixed(1)) : 0,
-    }));
+      percentage: counts.total > 0 ? (counts.watched * 100) / counts.total : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.watched - a.watched ||
+        b.percentage - a.percentage ||
+        b.total - a.total ||
+        a.label.localeCompare(b.label),
+    );
 
-  const ratingDistribution = Array.from(ratingCounts.entries())
+  const totalRated = combinedSummary.ratedCount;
+  const ratingDistribution: RatingDistributionRow[] = Array.from(ratingCounts.entries())
     .sort((a, b) => b[0] - a[0])
-    .map(([score, count]) => ({ score, count }));
+    .map(([score, count]) => ({
+      score,
+      count,
+      percentage: totalRated > 0 ? (count * 100) / totalRated : 0,
+    }));
 
   const topFavorites = favorites
     .sort(
       (a, b) =>
         (b.entry.personalRating ?? 0) - (a.entry.personalRating ?? 0) ||
-        a.item.rank - b.item.rank,
+        a.item.rank - b.item.rank ||
+        b.item.imdbRating - a.item.imdbRating ||
+        a.item.title.localeCompare(b.item.title),
     )
     .slice(0, 8);
 
@@ -753,12 +790,124 @@ export function formatVotes(votes: number): string {
   return votes.toLocaleString('en-US');
 }
 
+/**
+ * Formats an exact rational number (numerator / denominator) using half-away-from-zero
+ * integer rounding so IEEE-754 float drift and "-0.00" artifacts can never occur.
+ */
+export function formatRational(
+  numerator: number,
+  denominator: number,
+  decimals: number,
+): string {
+  const d = Math.max(0, Math.floor(decimals));
+  if (denominator <= 0 || !Number.isFinite(numerator) || !Number.isFinite(denominator)) {
+    return d > 0 ? `0.${'0'.repeat(d)}` : '0';
+  }
+  const num = BigInt(Math.round(numerator));
+  const den = BigInt(Math.round(denominator));
+  const neg = num < 0n;
+  const absNum = neg ? -num : num;
+  const scale = 10n ** BigInt(d);
+  const scaled = (absNum * scale * 2n + den) / (den * 2n);
+
+  if (scaled === 0n) {
+    return d > 0 ? `0.${'0'.repeat(d)}` : '0';
+  }
+
+  const sign = neg ? '-' : '';
+  if (d === 0) {
+    return `${sign}${scaled.toString()}`;
+  }
+
+  const intPart = scaled / scale;
+  const fracPart = (scaled % scale).toString().padStart(d, '0');
+  return `${sign}${intPart.toString()}.${fracPart}`;
+}
+
+/**
+ * Formats an exact rational delta with a leading '+' when strictly positive after rounding,
+ * '-' when strictly negative, and no sign when identically zero (e.g. "0.00").
+ */
+export function formatSignedRational(
+  numerator: number,
+  denominator: number,
+  decimals: number,
+): string {
+  const formatted = formatRational(numerator, denominator, decimals);
+  if (formatted.startsWith('-')) return formatted;
+  const isZero = /^0(?:\.0+)?$/.test(formatted);
+  return isZero ? formatted : `+${formatted}`;
+}
+
+/**
+ * Formats a completion percentage (count / total * 100) using exact rational rounding,
+ * never displaying "0.0%" for a non-zero count or "100.0%" for an incomplete total.
+ */
+export function formatCompletionPercent(
+  count: number,
+  total: number,
+  decimals = 1,
+): string {
+  const d = Math.max(0, Math.floor(decimals));
+  if (total <= 0 || count <= 0) {
+    return d > 0 ? `0.${'0'.repeat(d)}%` : '0%';
+  }
+  if (count >= total) {
+    return d > 0 ? `100.${'0'.repeat(d)}%` : '100%';
+  }
+
+  const raw = formatRational(count * 100, total, d);
+  const zeroStr = d > 0 ? `0.${'0'.repeat(d)}` : '0';
+  const hundredStr = d > 0 ? `100.${'0'.repeat(d)}` : '100';
+  if (raw === zeroStr) {
+    const smallest = d > 0 ? `0.${'0'.repeat(d - 1)}1` : '1';
+    return `<${smallest}%`;
+  }
+  if (raw === hundredStr) {
+    const largest = d > 0 ? `99.${'9'.repeat(d)}` : '99';
+    return `>${largest}%`;
+  }
+  return `${raw}%`;
+}
+
+export function formatListPersonalAvg(summary: ListSummary, decimals = 2): string | null {
+  if (summary.ratedCount <= 0) return null;
+  return formatRational(summary.personalRatingSum, summary.ratedCount, decimals);
+}
+
+export function formatListImdbAvg(summary: ListSummary, decimals = 2): string | null {
+  if (summary.ratedCount <= 0) return null;
+  return formatRational(summary.imdbRatingTenthsSum, summary.ratedCount * 10, decimals);
+}
+
+export function formatListRatingDelta(summary: ListSummary, decimals = 2): string | null {
+  if (summary.ratedCount <= 0) return null;
+  return formatSignedRational(
+    summary.personalRatingSum * 10 - summary.imdbRatingTenthsSum,
+    summary.ratedCount * 10,
+    decimals,
+  );
+}
+
 export function formatTotalHours(totalMins: number): string {
-  if (totalMins < 60) return `${totalMins}m`;
-  const hours = Math.floor(totalMins / 60);
-  const mins = totalMins % 60;
-  if (hours >= 100) return `${hours.toLocaleString()}h`;
-  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  const safeMins = Math.max(0, Math.round(totalMins));
+  if (safeMins < 60) return `${safeMins}m`;
+  const hours = Math.floor(safeMins / 60);
+  const mins = safeMins % 60;
+  const formattedHours = hours.toLocaleString('en-US');
+  return mins > 0 ? `${formattedHours}h ${mins}m` : `${formattedHours}h`;
+}
+
+export function formatEpisodesTimeSummary(summary: ListSummary): string {
+  if (summary.episodesLogged <= 0) return '0 ep';
+  const epLabel = `${summary.episodesLogged.toLocaleString('en-US')} ep`;
+  if (summary.totalMinutesWatched <= 0) {
+    return `${epLabel} · runtime unlisted`;
+  }
+  const timeText = formatTotalHours(summary.totalMinutesWatched);
+  return summary.episodesWithoutRuntime > 0
+    ? `${epLabel} · ${timeText}+`
+    : `${epLabel} · ${timeText}`;
 }
 
 export function formatYearSpan(item: MediaItem): string {

@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ListSummary, MediaType } from '../types/media';
-import { formatTotalHours } from '../utils/trackerLogic';
+import {
+  formatCompletionPercent,
+  formatEpisodesTimeSummary,
+  formatListImdbAvg,
+  formatListPersonalAvg,
+  formatListRatingDelta,
+  formatTotalHours,
+} from '../utils/trackerLogic';
 
 interface ProgressStripProps {
   mediaType: MediaType;
@@ -15,9 +22,16 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
   const queuedUnit =
     mediaType === 'movie'
       ? summary.watchlist === 1
-        ? 'film'
-        : 'films'
-      : 'series';
+        ? 'movie'
+        : 'movies'
+      : summary.watchlist === 1
+        ? 'show'
+        : 'shows';
+
+  const completionPercentText = formatCompletionPercent(summary.watched, summary.total, 1);
+  const personalAvgText = formatListPersonalAvg(summary, 2);
+  const imdbAvgText = formatListImdbAvg(summary, 2);
+  const ratingDeltaText = formatListRatingDelta(summary, 2);
 
   return (
     <section
@@ -36,7 +50,7 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
           <p className="font-mono text-xs sm:text-sm text-[#D6D6D2] tabular-nums">
             <span className="text-[#F5C518] font-medium">{summary.watched}</span>
             <span className="text-[#6F7382]"> / {summary.total}</span>
-            <span className="text-[#8E919E]"> watched · {summary.percentage.toFixed(1)}%</span>
+            <span className="text-[#8E919E]"> watched · {completionPercentText}</span>
           </p>
 
           <button
@@ -73,7 +87,7 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
       {statsExpanded && (
         <dl
           id="progress-stats-panel"
-          className="mt-5 grid grid-cols-3 gap-4 sm:gap-6 max-w-lg"
+          className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-2xl"
         >
           <div>
             <dt className="text-xs text-[#858894]">
@@ -81,24 +95,40 @@ export function ProgressStrip({ mediaType, summary }: ProgressStripProps) {
             </dt>
             <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
               {mediaType === 'tv'
-                ? summary.episodesLogged > 0
-                  ? `${summary.episodesLogged} ep · ${formatTotalHours(summary.totalMinutesWatched)}`
-                  : '0 ep'
+                ? formatEpisodesTimeSummary(summary)
                 : formatTotalHours(summary.totalMinutesWatched)}
             </dd>
+            {mediaType === 'movie' && summary.rewatchesLogged > 0 && (
+              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
+                {summary.totalViewings} viewings ({summary.rewatchesLogged}{' '}
+                {summary.rewatchesLogged === 1 ? 'rewatch' : 'rewatches'})
+              </dd>
+            )}
+            {mediaType === 'tv' && summary.episodesWithoutRuntime > 0 && summary.totalMinutesWatched > 0 && (
+              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
+                {summary.episodesWithoutRuntime} ep without listed runtime
+              </dd>
+            )}
           </div>
           <div>
             <dt className="text-xs text-[#858894]">My average</dt>
             <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
-              {summary.personalAvgRating !== null
-                ? `${summary.personalAvgRating.toFixed(1)}/10`
-                : '—'}
+              {personalAvgText !== null ? `${personalAvgText}/10` : '—'}
             </dd>
+            {imdbAvgText !== null && ratingDeltaText !== null && (
+              <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
+                IMDb {imdbAvgText} · {ratingDeltaText} ({summary.ratedCount}{' '}
+                {summary.ratedCount === 1 ? 'rated' : 'rated'})
+              </dd>
+            )}
           </div>
           <div>
-            <dt className="text-xs text-[#858894]">Queued</dt>
+            <dt className="text-xs text-[#858894]">Watchlist</dt>
             <dd className="mt-1 font-mono text-sm sm:text-base font-medium text-[#F3F2EE] tabular-nums">
               {summary.watchlist} {queuedUnit}
+            </dd>
+            <dd className="mt-0.5 font-mono text-[11px] text-[#7C808E] tabular-nums">
+              {summary.unwatched} remaining
             </dd>
           </div>
         </dl>

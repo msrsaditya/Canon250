@@ -119,7 +119,7 @@ export function SpotlightBanner({
       <div className="relative p-3.5 sm:px-8 sm:py-7">
         <div className="flex items-center justify-between gap-4">
           <p className="font-mono text-xs text-[#F5C518] tracking-wide tabular-nums">
-            {entry.watched ? 'Canon Highlight' : 'Up next'} · {formatRank(item.rank)}
+            {entry.watched ? 'Featured' : 'Up next'} · {formatRank(item.rank)}
           </p>
 
           <button

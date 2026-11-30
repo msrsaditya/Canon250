@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Cloud, Download, Star, Trash2, Upload } from 'lucide-react';
 import type {
   CloudMutationResult,
@@ -7,6 +7,11 @@ import type {
   TrackerState,
 } from '../types/media';
 import {
+  formatCompletionPercent,
+  formatEpisodesTimeSummary,
+  formatListImdbAvg,
+  formatListPersonalAvg,
+  formatListRatingDelta,
   formatRank,
   formatTotalHours,
   formatYearSpan,
@@ -38,6 +43,7 @@ interface PendingImport {
 }
 
 type InsightsSectionTab = 'coverage' | 'ratings';
+type GenreSortMode = 'watched' | 'percentage';
 
 export function InsightsView({
   insights,
@@ -53,6 +59,8 @@ export function InsightsView({
 }: InsightsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sectionTab, setSectionTab] = useState<InsightsSectionTab>('coverage');
+  const [genreSort, setGenreSort] = useState<GenreSortMode>('watched');
+  const [showAllGenres, setShowAllGenres] = useState(false);
   const [importMessage, setImportMessage] = useState<{
     kind: 'success' | 'error';
     text: string;
@@ -139,7 +147,7 @@ export function InsightsView({
           text: result.partial
             ? result.message ??
               'Import only partially synced to cloud before an error occurred. Retry to finish.'
-            : 'Could not sync imported backup to cloud. Your previous cloud archive was preserved.',
+            : 'Could not sync imported backup to cloud. Your previous cloud library was preserved.',
         });
       }
     } finally {
@@ -147,10 +155,48 @@ export function InsightsView({
     }
   };
 
-  const maxRatingCount = Math.max(
+  const sortedGenres = useMemo(() => {
+    const list = [...insights.genres];
+    if (genreSort === 'percentage') {
+      list.sort(
+        (a, b) =>
+          b.percentage - a.percentage ||
+          b.watched - a.watched ||
+          b.total - a.total ||
+          a.label.localeCompare(b.label),
+      );
+    } else {
+      list.sort(
+        (a, b) =>
+          b.watched - a.watched ||
+          b.percentage - a.percentage ||
+          b.total - a.total ||
+          a.label.localeCompare(b.label),
+      );
+    }
+    return list;
+  }, [insights.genres, genreSort]);
+
+  const visibleGenres = showAllGenres ? sortedGenres : sortedGenres.slice(0, 12);
+
+  const moviesPercentText = formatCompletionPercent(
+    insights.movies.watched,
+    insights.movies.total,
     1,
-    ...insights.ratingDistribution.map((r) => r.count),
   );
+  const showsPercentText = formatCompletionPercent(
+    insights.shows.watched,
+    insights.shows.total,
+    1,
+  );
+  const combinedPercentText = formatCompletionPercent(
+    insights.combined.watched,
+    insights.combined.total,
+    1,
+  );
+  const combinedPersonalAvg = formatListPersonalAvg(insights.combined, 2);
+  const combinedImdbAvg = formatListImdbAvg(insights.combined, 2);
+  const combinedRatingDelta = formatListRatingDelta(insights.combined, 2);
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -264,22 +310,32 @@ export function InsightsView({
             </p>
             <div className="mt-2 flex items-baseline justify-between">
               <p className="font-mono text-2xl font-semibold text-[#F3F2EE] tabular-nums">
-                {insights.movies.watched} / 250
+                {insights.movies.watched} / {insights.movies.total}
               </p>
               <span className="font-mono text-sm text-[#F5C518] tabular-nums">
-                {insights.movies.percentage.toFixed(1)}%
+                {moviesPercentText}
               </span>
             </div>
             <div className="mt-3 h-1 bg-[#1C1F28] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#EAB308]"
-                style={{ width: `${insights.movies.percentage}%` }}
+                style={{ width: `${Math.min(100, insights.movies.percentage)}%` }}
               />
             </div>
           </div>
-          <p className="mt-3 text-xs text-[#858894] font-mono tabular-nums">
-            {formatTotalHours(insights.movies.totalMinutesWatched)} watched · {insights.movies.watchlist} queued
-          </p>
+          <div className="mt-3 space-y-1">
+            <p className="text-xs text-[#858894] font-mono tabular-nums">
+              {formatTotalHours(insights.movies.totalMinutesWatched)} watched ·{' '}
+              {insights.movies.watchlist} in watchlist
+            </p>
+            {insights.movies.rewatchesLogged > 0 && (
+              <p className="text-[11px] text-[#737784] font-mono tabular-nums">
+                Includes {insights.movies.totalViewings} total viewings (
+                {insights.movies.rewatchesLogged}{' '}
+                {insights.movies.rewatchesLogged === 1 ? 'rewatch' : 'rewatches'})
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="py-6 md:py-0 md:px-8 flex flex-col justify-between">
@@ -289,26 +345,31 @@ export function InsightsView({
             </p>
             <div className="mt-2 flex items-baseline justify-between">
               <p className="font-mono text-2xl font-semibold text-[#F3F2EE] tabular-nums">
-                {insights.shows.watched} / 250
+                {insights.shows.watched} / {insights.shows.total}
               </p>
               <span className="font-mono text-sm text-[#F5C518] tabular-nums">
-                {insights.shows.percentage.toFixed(1)}%
+                {showsPercentText}
               </span>
             </div>
             <div className="mt-3 h-1 bg-[#1C1F28] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#EAB308]"
-                style={{ width: `${insights.shows.percentage}%` }}
+                style={{ width: `${Math.min(100, insights.shows.percentage)}%` }}
               />
             </div>
           </div>
           <div className="mt-3 space-y-1">
             <p className="text-xs text-[#858894] font-mono tabular-nums">
               {insights.shows.episodesLogged > 0
-                ? `${insights.shows.episodesLogged} ep (${formatTotalHours(insights.shows.totalMinutesWatched)})`
+                ? formatEpisodesTimeSummary(insights.shows)
                 : '0 ep logged'}{' '}
-              · {insights.shows.watchlist} queued
+              · {insights.shows.watchlist} in watchlist
             </p>
+            {insights.shows.episodesWithoutRuntime > 0 && insights.shows.totalMinutesWatched > 0 && (
+              <p className="text-[11px] text-[#737784] font-mono tabular-nums">
+                {insights.shows.episodesWithoutRuntime} logged ep without listed runtime
+              </p>
+            )}
             {insights.shows.watched > 0 && insights.shows.episodesLogged === 0 && (
               <p className="text-[11px] text-[#737784]">
                 Log episodes in a show’s My Log tab to track watch time.
@@ -322,22 +383,31 @@ export function InsightsView({
             <p className="text-xs font-medium text-[#8E919E]">
               Personal Rating vs. IMDb
             </p>
-            <div className="mt-2 flex items-baseline justify-between">
+            <div className="mt-2 flex items-baseline justify-between gap-2">
               <p className="font-mono text-2xl font-semibold text-[#F3F2EE] tabular-nums">
-                {insights.combined.personalAvgRating !== null
-                  ? `${insights.combined.personalAvgRating.toFixed(2)}`
-                  : '—'}
+                {combinedPersonalAvg ?? '—'}
               </p>
-              <span className="font-mono text-xs text-[#8E919E] tabular-nums">
-                {insights.combined.ratingDelta !== null
-                  ? `${insights.combined.ratingDelta >= 0 ? '+' : ''}${insights.combined.ratingDelta.toFixed(2)} vs IMDb`
+              <span className="font-mono text-xs text-[#8E919E] tabular-nums text-right">
+                {combinedRatingDelta !== null && combinedImdbAvg !== null
+                  ? `IMDb ${combinedImdbAvg} · ${combinedRatingDelta}`
                   : 'No ratings yet'}
               </span>
             </div>
           </div>
-          <p className="mt-3 text-xs text-[#858894] font-mono tabular-nums">
-            {insights.combined.ratedCount} titles rated · {insights.combined.watched} / 500 completed
-          </p>
+          <div className="mt-3 space-y-1">
+            <p className="text-xs text-[#858894] font-mono tabular-nums">
+              {insights.combined.ratedCount}{' '}
+              {insights.combined.ratedCount === 1 ? 'title' : 'titles'} rated ·{' '}
+              {insights.combined.watched} / {insights.combined.total} ({combinedPercentText})
+            </p>
+            <p className="text-[11px] text-[#737784] font-mono tabular-nums">
+              Combined watch time: {formatTotalHours(insights.combined.totalMinutesWatched)}
+              {insights.combined.episodesWithoutRuntime > 0 &&
+              insights.combined.totalMinutesWatched > 0
+                ? '+'
+                : ''}
+            </p>
+          </div>
         </div>
       </section>
 
@@ -407,7 +477,7 @@ export function InsightsView({
                 {insights.decades.map((bucket) => (
                   <div
                     key={bucket.label}
-                    className="grid grid-cols-[50px_1fr_64px] items-center gap-3 sm:gap-4"
+                    className="grid grid-cols-[48px_1fr_104px] items-center gap-3 sm:gap-4"
                   >
                     <span className="font-mono text-xs text-[#B7B9C2] tabular-nums">
                       {bucket.label}
@@ -415,11 +485,14 @@ export function InsightsView({
                     <div className="h-1.5 bg-[#1C1F28] rounded-full overflow-hidden">
                       <div
                         className="h-full bg-[#EAB308]"
-                        style={{ width: `${bucket.percentage}%` }}
+                        style={{ width: `${Math.min(100, bucket.percentage)}%` }}
                       />
                     </div>
-                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums">
-                      {bucket.watched}/{bucket.total}
+                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums whitespace-nowrap">
+                      {bucket.watched}/{bucket.total}{' '}
+                      <span className="text-[#6F7382]">
+                        ({formatCompletionPercent(bucket.watched, bucket.total, 1)})
+                      </span>
                     </span>
                   </div>
                 ))}
@@ -427,32 +500,84 @@ export function InsightsView({
             </div>
 
             <div>
-              <h2 className="font-serif text-xl font-medium text-[#F3F2EE]">
-                Top Genres Watched
-              </h2>
-              <p className="mt-1 text-xs text-[#858894]">
-                Your most completed genres across the Top 500 canon
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-xl font-medium text-[#F3F2EE]">
+                    Completion by Genre
+                  </h2>
+                  <p className="mt-1 text-xs text-[#858894]">
+                    All {insights.genres.length} genres across the Top 500 (titles can span multiple genres)
+                  </p>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Sort genres by"
+                  className="inline-flex items-center p-0.5 bg-[#12141A] border border-[#22252F] rounded-md shrink-0"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={genreSort === 'watched'}
+                    onClick={() => setGenreSort('watched')}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] transition-colors cursor-pointer ${
+                      genreSort === 'watched'
+                        ? 'bg-[#222631] text-[#F3F2EE]'
+                        : 'text-[#8E919E] hover:text-[#F3F2EE]'
+                    }`}
+                  >
+                    Most watched
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={genreSort === 'percentage'}
+                    onClick={() => setGenreSort('percentage')}
+                    className={`px-2.5 py-1 text-[11px] font-medium rounded-[4px] transition-colors cursor-pointer ${
+                      genreSort === 'percentage'
+                        ? 'bg-[#222631] text-[#F3F2EE]'
+                        : 'text-[#8E919E] hover:text-[#F3F2EE]'
+                    }`}
+                  >
+                    Highest %
+                  </button>
+                </div>
+              </div>
 
               <div className="mt-6 space-y-3.5">
-                {insights.genres.map((bucket) => (
+                {visibleGenres.map((bucket) => (
                   <div
                     key={bucket.label}
-                    className="grid grid-cols-[88px_1fr_64px] sm:grid-cols-[96px_1fr_72px] items-center gap-3 sm:gap-4"
+                    className="grid grid-cols-[84px_1fr_104px] sm:grid-cols-[96px_1fr_112px] items-center gap-3 sm:gap-4"
                   >
                     <span className="text-xs text-[#D6D6D2] truncate">{bucket.label}</span>
                     <div className="h-1.5 bg-[#1C1F28] rounded-full overflow-hidden">
                       <div
                         className="h-full bg-[#86EFAC]"
-                        style={{ width: `${bucket.percentage}%` }}
+                        style={{ width: `${Math.min(100, bucket.percentage)}%` }}
                       />
                     </div>
-                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums">
-                      {bucket.watched}/{bucket.total}
+                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums whitespace-nowrap">
+                      {bucket.watched}/{bucket.total}{' '}
+                      <span className="text-[#6F7382]">
+                        ({formatCompletionPercent(bucket.watched, bucket.total, 1)})
+                      </span>
                     </span>
                   </div>
                 ))}
               </div>
+
+              {sortedGenres.length > 12 && (
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllGenres((prev) => !prev)}
+                    className="text-xs font-medium text-[#F5C518] hover:underline cursor-pointer"
+                  >
+                    {showAllGenres
+                      ? 'Show top 12 genres'
+                      : `Show all ${sortedGenres.length} genres`}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -466,14 +591,18 @@ export function InsightsView({
                 Personal Score Distribution
               </h2>
               <p className="mt-1 text-xs text-[#858894]">
-                How you’ve scored titles on the 1–10 scale
+                Share of your{' '}
+                {insights.combined.ratedCount === 0
+                  ? 'ratings'
+                  : `${insights.combined.ratedCount} rated ${insights.combined.ratedCount === 1 ? 'title' : 'titles'}`}{' '}
+                across the 1–10 scale
               </p>
 
               <div className="mt-6 space-y-3">
                 {insights.ratingDistribution.map((row) => (
                   <div
                     key={row.score}
-                    className="grid grid-cols-[44px_1fr_36px] items-center gap-4"
+                    className="grid grid-cols-[44px_1fr_92px] items-center gap-4"
                   >
                     <span className="font-mono text-xs text-[#B7B9C2] tabular-nums">
                       {row.score}/10
@@ -481,11 +610,17 @@ export function InsightsView({
                     <div className="h-1.5 bg-[#1C1F28] rounded-full overflow-hidden">
                       <div
                         className="h-full bg-[#EAB308]"
-                        style={{ width: `${(row.count / maxRatingCount) * 100}%` }}
+                        style={{ width: `${Math.min(100, row.percentage)}%` }}
                       />
                     </div>
-                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums">
+                    <span className="font-mono text-xs text-[#858894] text-right tabular-nums whitespace-nowrap">
                       {row.count}
+                      {insights.combined.ratedCount > 0 && (
+                        <span className="text-[#6F7382]">
+                          {' '}
+                          ({formatCompletionPercent(row.count, insights.combined.ratedCount, 1)})
+                        </span>
+                      )}
                     </span>
                   </div>
                 ))}
@@ -497,12 +632,12 @@ export function InsightsView({
                 Highest-Rated Favorites
               </h2>
               <p className="mt-1 text-xs text-[#858894]">
-                Your top personally scored films and series
+                Your top personally scored movies and TV shows
               </p>
 
               {insights.topFavorites.length === 0 ? (
                 <p className="mt-6 text-sm text-[#858894]">
-                  Rate any movie or TV show from its details panel to populate your personal canon here.
+                  Rate any movie or TV show from its details panel to see your top-rated titles here.
                 </p>
               ) : (
                 <ul className="mt-5 divide-y divide-[#181B23]">
@@ -547,7 +682,7 @@ export function InsightsView({
           <p className="text-xs text-[#858894] mt-1">
             {isAuthenticated
               ? `Synced to your cloud account${userEmail ? ` (${userEmail})` : ''}. Export JSON anytime for a portable backup.`
-              : 'Sign in with Google to sync your progress across devices, or export JSON anytime for a portable backup.'}
+              : 'Sign in to sync your progress across devices, or export JSON anytime for a portable backup.'}
           </p>
         </div>
 

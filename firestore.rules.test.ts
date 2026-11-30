@@ -8,12 +8,18 @@ import {
   MAX_NOTES_LENGTH,
   MAX_PHOTO_URL_LENGTH,
   MAX_REWATCH_COUNT,
+  MIN_PASSWORD_LENGTH,
+  isEmailIdentifier,
   isLegacyMediaId,
   isValidCalendarDate,
+  isValidEmailAddress,
   isValidMediaId,
   isValidUid,
+  isValidUsername,
+  normalizeUsername,
   sanitizeTrackerEntryFields,
   sanitizeUserProfileFields,
+  validatePasswordInput,
 } from './src/utils/firestorePayloads.ts';
 
 const ROOT = process.cwd();
@@ -27,16 +33,45 @@ test('firestore.rules enforces default-deny catch-all and blocks user listing', 
   assert.match(rulesText, /match \/users\/\{userId\}[\s\S]*allow list: if false;/);
 });
 
-test('firestore.rules enforces email_verified on all writes and cost-safe list on entries', () => {
+test('firestore.rules enforces email_verified on user data and cost-safe list on entries', () => {
   assert.match(rulesText, /function isVerifiedUser\(\)\s*\{\s*return isSignedIn\(\) && request\.auth\.token\.email_verified == true;\s*\}/);
   assert.match(
     rulesText,
-    /allow list: if isSignedIn\(\)\s*&& isOwner\(userId\)\s*&& resource\.data\.ownerId == request\.auth\.uid;/,
+    /allow list: if isVerifiedUser\(\)\s*&& isOwner\(userId\)\s*&& resource\.data\.ownerId == request\.auth\.uid;/,
   );
   // Ensure allow list block does NOT invoke parentUserExists / get / exists
   const listMatch = rulesText.match(/match \/entries\/\{mediaId\}[\s\S]*?allow list:([^;]+);/);
   assert.ok(listMatch, 'entries allow list rule must exist');
   assert.doesNotMatch(listMatch[1], /parentUserExists|exists\(|get\(/);
+});
+
+test('firestore.rules secures /usernames/{username} reservations against enumeration, hijacking, and spoofing', () => {
+  const usernameBlockMatch = rulesText.match(/match \/usernames\/\{username\}\s*\{[\s\S]*?\n\s{4}\}/);
+  assert.ok(usernameBlockMatch, '/usernames/{username} rule block must exist');
+  const block = usernameBlockMatch[0];
+
+  assert.match(block, /allow get: if isValidUsername\(username\);/);
+  assert.match(block, /allow list: if false;/);
+  assert.match(block, /allow update: if false;/);
+  assert.match(
+    block,
+    /allow create: if isSignedIn\(\)\s*&& isValidUsername\(username\)\s*&& isValidUsernameReservation\(incoming\(\), username\)\s*&& incoming\(\)\.createdAt == request\.time;/,
+  );
+  assert.match(block, /allow delete: if isSignedIn\(\)\s*&& isValidUsername\(username\)\s*&& existing\(\)\.uid == request\.auth\.uid;/);
+
+  // Verify username validator blocks consecutive periods and enforces strict bounds
+  assert.match(rulesText, /!username\.matches\('\.\*\\\\\.\\\\\.\.\*'\)/);
+  assert.match(rulesText, /data\.uid == request\.auth\.uid/);
+  assert.match(rulesText, /data\.email == request\.auth\.token\.email\.lower\(\)/);
+
+  // Verify blueprint synchronization for UsernameReservation
+  const reservationRequired: string[] = blueprint.entities.UsernameReservation.required;
+  for (const field of reservationRequired) {
+    assert.ok(
+      rulesText.includes(`'${field}'`),
+      `UsernameReservation required field "${field}" must be validated in firestore.rules`,
+    );
+  }
 });
 
 test('firestore.rules and firebase-blueprint.json stay synchronized on UserProfile & TrackerEntry schemas', () => {
@@ -55,6 +90,10 @@ test('firestore.rules and firebase-blueprint.json stay synchronized on UserProfi
       `TrackerEntry required field "${field}" must be validated in firestore.rules`,
     );
   }
+  assert.ok(
+    rulesText.includes("'username'"),
+    'UserProfile optional username field must be validated in firestore.rules',
+  );
   assert.match(rulesText, /incoming\(\)\.createdAt == request\.time/);
   assert.match(rulesText, /incoming\(\)\.createdAt == existing\(\)\.createdAt/);
   assert.match(rulesText, /incoming\(\)\.updatedAt == request\.time/);
@@ -97,6 +136,37 @@ test('ID validators reject Dirty Dozen traversal, injection, and non-IMDb catalo
   assert.equal(isLegacyMediaId('../movie-001'), false);
 });
 
+test('username, email, and password validators enforce strict auth input hygiene', () => {
+  assert.equal(normalizeUsername('  @John_Doe  '), 'john_doe');
+  assert.equal(normalizeUsername('Jane.2001'), 'jane.2001');
+
+  assert.equal(isValidUsername('john_doe'), true);
+  assert.equal(isValidUsername('a.b'), true);
+  assert.equal(isValidUsername('a'.repeat(24)), true);
+  assert.equal(isValidUsername('ab'), false);
+  assert.equal(isValidUsername('a'.repeat(25)), false);
+  assert.equal(isValidUsername('.john'), false);
+  assert.equal(isValidUsername('john.'), false);
+  assert.equal(isValidUsername('_john'), false);
+  assert.equal(isValidUsername('john_'), false);
+  assert.equal(isValidUsername('john..doe'), false);
+  assert.equal(isValidUsername('john/doe'), false);
+  assert.equal(isValidUsername('../admin'), false);
+  assert.equal(isValidUsername('JohnDoe'), false); // must be normalized lowercase first
+
+  assert.equal(isEmailIdentifier('name@example.com'), true);
+  assert.equal(isEmailIdentifier('john_doe'), false);
+
+  assert.equal(isValidEmailAddress('name@example.com'), true);
+  assert.equal(isValidEmailAddress('not-an-email'), false);
+  assert.equal(isValidEmailAddress('user@localhost'), false);
+  assert.equal(isValidEmailAddress(`${'a'.repeat(250)}@b.com`), false);
+
+  assert.equal(validatePasswordInput('short'), `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+  assert.equal(validatePasswordInput('validpass123'), null);
+  assert.ok(validatePasswordInput('x'.repeat(129)) !== null);
+});
+
 test('isValidCalendarDate rejects impossible calendar dates and 5-digit years', () => {
   assert.equal(isValidCalendarDate('2026-11-29'), true);
   assert.equal(isValidCalendarDate('2024-02-29'), true);
@@ -112,22 +182,29 @@ test('isValidCalendarDate rejects impossible calendar dates and 5-digit years', 
   assert.equal(invalidDatePayload.watchedDate, null);
 });
 
-test('sanitizeUserProfileFields enforces bounds and strips non-http(s) photo URLs', () => {
+test('sanitizeUserProfileFields enforces bounds, strips non-http(s) photo URLs, and normalizes username', () => {
   const sanitized = sanitizeUserProfileFields({
     displayName: 'A'.repeat(250),
     photoURL: 'javascript:alert(1)',
-    email: 'cinephile@example.com',
+    email: 'name@example.com',
+    username: '  @John_Doe ',
   });
   assert.equal(sanitized.displayName.length, MAX_DISPLAY_NAME_LENGTH);
   assert.equal(sanitized.photoURL, '');
+  assert.equal(sanitized.username, 'john_doe');
 
   const fallback = sanitizeUserProfileFields({
     displayName: '   ',
     photoURL: `https://example.com/${'x'.repeat(600)}`,
-    email: 'kubrick@example.com',
+    email: 'john@example.com',
+    username: 'bad..handle',
   });
-  assert.equal(fallback.displayName, 'kubrick');
+  assert.equal(fallback.displayName, 'john');
   assert.equal(fallback.photoURL.length, MAX_PHOTO_URL_LENGTH);
+  assert.equal(fallback.username, '');
+
+  const genericFallback = sanitizeUserProfileFields({});
+  assert.equal(genericFallback.displayName, 'User');
 });
 
 test('sanitizeTrackerEntryFields blocks Dirty Dozen value poisoning payloads', () => {

@@ -114,7 +114,7 @@ export function PickNextModal({
               id="pick-next-heading"
               className="font-serif text-xl font-medium text-[#F3F2EE]"
             >
-              Tonight’s Screening
+              Pick Next
             </h2>
             <p className="mt-0.5 text-xs text-[#858894] font-mono tabular-nums">
               {candidates.length} unwatched {candidates.length === 1 ? 'title' : 'titles'} available

@@ -84,11 +84,22 @@ export interface ListSummary {
   unwatched: number;
   percentage: number;
   totalMinutesWatched: number;
+  totalViewings: number;
+  rewatchesLogged: number;
   episodesLogged: number;
+  episodesWithoutRuntime: number;
   ratedCount: number;
+  personalRatingSum: number;
+  imdbRatingTenthsSum: number;
   personalAvgRating: number | null;
   imdbAvgOfRated: number | null;
   ratingDelta: number | null;
+}
+
+export interface RatingDistributionRow {
+  score: number;
+  count: number;
+  percentage: number;
 }
 
 export interface InsightsSummary {
@@ -97,7 +108,7 @@ export interface InsightsSummary {
   combined: ListSummary;
   decades: BucketStat[];
   genres: BucketStat[];
-  ratingDistribution: { score: number; count: number }[];
+  ratingDistribution: RatingDistributionRow[];
   topFavorites: Array<{ item: MediaItem; entry: UserEntry }>;
 }
 
